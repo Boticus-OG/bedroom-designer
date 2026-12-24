@@ -166,6 +166,19 @@ const fullWall = () => { // explains a refusal with the real numbers
   const { wall, L, need, count } = lack, name = WALLS[wall].toLowerCase();
   return `The ${name} wall is too short at ${show(L)}. ${count > 1 ? `Its ${count} openings need` : 'That opening needs'} ${show(need)}.`;
 };
+// Narrows openings that no longer fit after the room's size was typed. The room's size wins.
+// Closets give way first, then windows, then doors, and none goes below its smallest size.
+function squeeze(p) {
+  for (let wall = 0; wall < 4; wall++) {
+    const on = p.items.filter(i => i.wall === wall);
+    let over = on.reduce((s, i) => s + i.w, 0) + BETWEEN * (on.length - 1) - wallLength(p, wall);
+    for (const type of ['closet', 'window', 'door']) for (const i of on.filter(i => i.type === type).sort((a, b) => b.w - a.w)) {
+      const cut = clamp(over, 0, Math.max(0, i.w - SIZE[type].w[0])); i.w -= cut; over -= cut;
+    }
+  }
+}
+// The widest an opening can be with everything else on its wall as it is
+const widest = i => wallLength(plan, i.wall) - plan.items.filter(o => o !== i && o.wall === i.wall).reduce((s, o) => s + o.w + BETWEEN, 0);
 // The free position on a wall that is closest to the one wanted, or null.
 function nearest(plan, item, wall, want) {
   const others = plan.items.filter(i => i !== item && i.wall === wall).sort((a, b) => a.at - b.at);
@@ -394,7 +407,17 @@ $('side').addEventListener('change', e => {
   if (e.target.value === style(old)) return;
   let used;
   if (k === 'at') { const next = copy(plan); used = nearest(next, next.items[n], i.wall, v); change(p => { p.items[n].at = used ?? i.at; }); }
-  else if (change(p => { (group === 'room' ? p : p.items[n])[k] = v; })) used = (group === 'room' ? plan : plan.items[n])[k];
+  else if (group === 'room') {
+    const was = plan;
+    if (change(p => { p[k] = clamp(v, ...SIZE.room[k]); squeeze(p); })) {
+      used = plan[k];
+      const cut = plan.items.flatMap((o, x) => ['w', 'h'].filter(s => was.items[x][s] - o[s] > 0.001).map(s =>
+        `The ${NAMES[o.type].toLowerCase()} on the ${WALLS[o.wall].toLowerCase()} wall went from ${show(was.items[x][s])} to ${show(o[s])} ${s === 'w' ? 'wide' : 'high'} to fit.`));
+      if (cut.length) note(cut.join(' '), true);
+    }
+  } else if (k === 'w' && Math.min(v, SIZE[i.type].w[1]) > widest(i) + 1e-6) {
+    note(`The widest this ${i.type} can be is ${show(widest(i))}. The ${WALLS[i.wall].toLowerCase()} wall is ${show(wallLength(plan, i.wall))}${plan.items.some(o => o !== i && o.wall === i.wall) ? ' and has other openings on it' : ''}.`, true); drawPanel();
+  } else if (change(p => { (group === 'room' ? p : p.items[n])[k] = v; })) used = (group === 'room' ? plan : plan.items[n])[k];
   if (used !== undefined && used !== null && Math.abs(used - v) > 0.002) note(`The closest size that fits is ${style(used)}.`, true);
 });
 $('side').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.f input')) e.target.blur(); });
