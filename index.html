@@ -111,14 +111,16 @@ const waitText = $('waitText');
    THE PLAN: sizes and positions, in metres
    Walls are numbered as on the plan: 0 top, 1 right, 2 bottom, 3 left.
    "at" is the distance from the wall's left corner, as you face it from inside.
+   Every size is the size of the opening. "trim" is the width of the molding
+   around it. Molding never changes an opening or decides whether it fits.
    ============================================================ */
 const IN = 0.0254, FT = 0.3048;
 const SAMPLE = {
   w: 14 * FT, d: 12 * FT, h: 8.5 * FT,
   items: [
     { type: 'closet', wall: 0, at: 14 * IN, w: 96 * IN, h: 86 * IN },
-    { type: 'window', wall: 1, at: 32 * IN, w: 62 * IN, h: 52 * IN, sill: 34 * IN },
-    { type: 'door', wall: 2, at: 90 * IN, w: 32 * IN, h: 80 * IN, hinge: 'left' }
+    { type: 'window', wall: 1, at: 32 * IN, w: 62 * IN, h: 52 * IN, sill: 34 * IN, trim: 2 * IN },
+    { type: 'door', wall: 2, at: 90 * IN, w: 32 * IN, h: 80 * IN, hinge: 'left', trim: 2 * IN }
   ]
 };
 const NAMES = { window: 'Window', door: 'Door', closet: 'Closet' };
@@ -128,10 +130,13 @@ const SIZE = { // smallest and largest
   room: { w: [2.1, 7.5], d: [2.1, 7.5], h: [2.2, 3.6] },
   window: { w: [0.4, 3.2], h: [0.4, 2.6], sill: [0.1, 2.4] },
   door: { w: [0.6, 1.2], h: [1.8, 2.5] },
-  closet: { w: [1.2, 3.6], h: [1.8, 2.6] }
+  closet: { w: [36 * IN, 16 * FT], h: [1.8, 3.6] },
+  trim: [0, 8 * IN]
 };
-const FRESH = { window: { w: 48 * IN, h: 48 * IN, sill: 36 * IN }, door: { w: 32 * IN, h: 80 * IN, hinge: 'left' }, closet: { w: 72 * IN, h: 86 * IN } };
-const EDGE = 0.1, BETWEEN = 0.2, ABOVE = 0.12, CLOSET_DEPTH = 0.62; // room for the trim
+const FRESH = { window: { w: 48 * IN, h: 48 * IN, sill: 36 * IN, trim: 2 * IN }, door: { w: 32 * IN, h: 80 * IN, hinge: 'left', trim: 2 * IN }, closet: { w: 72 * IN, h: 86 * IN } };
+const BETWEEN = 1 * IN, CLOSET_DEPTH = 0.62;       // openings may reach a corner, but need a sliver of wall between them
+const above = type => type === 'closet' ? 0 : 1 * IN; // a closet may reach the ceiling
+let lack = null;                                  // why the last plan did not fit
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wallLength = (p, wall) => wall % 2 ? p.d : p.w;
 const copy = o => JSON.parse(JSON.stringify(o));
@@ -141,27 +146,32 @@ function fit(plan) {
   const p = copy(plan);
   for (const k of ['w', 'd', 'h']) p[k] = clamp(p[k], ...SIZE.room[k]);
   for (const i of p.items) {
-    const s = SIZE[i.type], top = p.h - ABOVE;
+    const s = SIZE[i.type], top = p.h - above(i.type);
     i.w = clamp(i.w, ...s.w);
     i.h = clamp(i.h, s.h[0], Math.min(s.h[1], top - (i.type === 'window' ? s.sill[0] : 0)));
     if (i.type === 'window') i.sill = clamp(i.sill, s.sill[0], top - i.h);
+    if (i.type !== 'closet') i.trim = clamp(i.trim ?? 2 * IN, ...SIZE.trim);
   }
   for (let wall = 0; wall < 4; wall++) {
     const L = wallLength(p, wall), on = p.items.filter(i => i.wall === wall).sort((a, b) => a.at + a.w / 2 - b.at - b.w / 2);
-    let x = EDGE;
+    let x = 0;
     for (const i of on) { i.at = Math.max(i.at, x); x = i.at + i.w + BETWEEN; }
-    x = L - EDGE;
+    x = L;
     for (const i of on.reverse()) { i.at = Math.min(i.at, x - i.w); x = i.at - BETWEEN; }
-    if (on.length && on.at(-1).at < EDGE - 1e-6) return null;
+    if (on.length && on.at(-1).at < -1e-6) { lack = { wall, L, need: L - on.at(-1).at, count: on.length }; return null; }
   }
   return p;
 }
+const fullWall = () => { // explains a refusal with the real numbers
+  const { wall, L, need, count } = lack, name = WALLS[wall].toLowerCase();
+  return `The ${name} wall is ${show(L)} long. ${count > 1 ? `Its ${count} openings need` : 'That opening needs'} ${show(need)}.`;
+};
 // The free position on a wall that is closest to the one wanted, or null.
 function nearest(plan, item, wall, want) {
   const others = plan.items.filter(i => i !== item && i.wall === wall).sort((a, b) => a.at - b.at);
-  let from = EDGE, best = null;
+  let from = 0, best = null;
   for (const o of [...others, null]) {
-    const to = (o ? o.at - BETWEEN : wallLength(plan, wall) - EDGE) - item.w;
+    const to = (o ? o.at - BETWEEN : wallLength(plan, wall)) - item.w;
     if (to >= from - 1e-9) { const at = clamp(want, from, Math.max(from, to)); if (best === null || Math.abs(at - want) < Math.abs(best - want)) best = at; }
     if (o) from = o.at + o.w + BETWEEN;
   }
@@ -171,23 +181,27 @@ function nearest(plan, item, wall, want) {
 /* ---------- Feet and inches, or metres ---------- */
 let metric = false;
 try { const u = localStorage.getItem('bd-units'); metric = u ? u === 'm' : !/^en-(US|LR)$/i.test(navigator.language); } catch {}
+const PARTS = ['', '⅛', '¼', '⅜', '½', '⅝', '¾', '⅞'];
+const inches = n => `${n >> 3 || !(n % 8) ? n >> 3 : ''}${PARTS[n % 8]}″`; // n counts eighths of an inch
 function show(m) {
   if (metric) return m.toFixed(2) + ' m';
-  let half = Math.round(m / 0.0254 * 2); const ft = Math.floor(half / 24); half -= ft * 24;
-  const inch = Math.floor(half / 2);
-  return `${ft}′ ${inch}${half % 2 ? '½' : ''}″`;
+  const n = Math.round(m / IN * 8), ft = Math.floor(n / 96);
+  return `${ft}′ ${inches(n - ft * 96)}`;
 }
-// Understands 13' 9", 13ft 9in, 13 9, 165", 13.5, 4.2 m and 420 cm. Returns metres or null.
-function read(text) {
-  let t = text.trim().toLowerCase().replace(/,/g, '.').replace(/(\d)?\s*½/g, (_, d) => (d || '0') + '.5').replace(/[′’‘]/g, "'").replace(/[″”“]|''/g, '"');
+const showSmall = m => metric ? +(m * 100).toFixed(1) + ' cm' : inches(Math.round(m / IN * 8));
+// Understands 13' 9", 13ft 9 1/2in, 13 9, 165", 4.2 m and 420 cm. Returns metres or null.
+// A bare number means feet when that is a possible size here, and inches when it is not.
+function read(text, max, small) {
+  let t = text.trim().toLowerCase().replace(/,/g, '.').replace(/[⅛¼⅜½⅝¾⅞]/g, c => ` ${PARTS.indexOf(c)}/8`).replace(/[′’‘]/g, "'").replace(/[″”“]|''/g, '"')
+    .replace(/(?:(\d+)[\s-]+)?(\d+)\/(\d+)/g, (_, whole, p, q) => String(+(whole || 0) + p / q)).trim();
   const n = '(\\d+(?:\\.\\d+)?|\\.\\d+)';
   let m;
   if (m = t.match(RegExp(`^${n}\\s*cm$`))) return m[1] / 100;
   if (m = t.match(RegExp(`^${n}\\s*m$`))) return +m[1];
-  if (m = t.match(RegExp(`^${n}\\s*(?:'|ft|feet|foot)\\s*(?:${n}\\s*(?:"|in|inch|inches)?)?$`))) return m[1] * 0.3048 + (m[2] || 0) * 0.0254;
-  if (m = t.match(RegExp(`^${n}\\s*(?:"|in|inch|inches)$`))) return m[1] * 0.0254;
-  if (!metric && (m = t.match(RegExp(`^${n}[\\s-]+${n}$`)))) return m[1] * 0.3048 + m[2] * 0.0254;
-  if (m = t.match(RegExp(`^${n}$`))) return metric ? +m[1] : m[1] * 0.3048;
+  if (m = t.match(RegExp(`^${n}\\s*(?:'|ft|feet|foot)\\s*(?:${n}\\s*(?:"|in|inch|inches)?)?$`))) return m[1] * FT + (m[2] || 0) * IN;
+  if (m = t.match(RegExp(`^${n}\\s*(?:"|in|inch|inches)$`))) return m[1] * IN;
+  if (!metric && !small && (m = t.match(RegExp(`^${n}[\\s-]+${n}$`)))) return m[1] * FT + m[2] * IN;
+  if (m = t.match(RegExp(`^${n}$`))) return metric ? (small || +m[1] > max * 1.5 ? m[1] / 100 : +m[1]) : (small || m[1] * FT > max + 1e-6 ? m[1] * IN : m[1] * FT);
   return null;
 }
 const snap = m => metric ? Math.round(m / 0.05) * 0.05 : Math.round(m / 0.0254) * 0.0254;
@@ -199,7 +213,7 @@ try {
   const good = saved && ['w', 'd', 'h'].every(k => Number.isFinite(saved[k])) && Array.isArray(saved.items) && saved.items.length < 12
     && saved.items.every(i => NAMES[i.type] && [0, 1, 2, 3].includes(i.wall) && [i.at, i.w, i.h].every(Number.isFinite) && (i.type !== 'window' || Number.isFinite(i.sill)))
     && saved.items.some(i => i.type === 'window');
-  plan = good && fit(saved) || plan;
+  plan = good && fit(saved) || plan; // plans saved before molding could be set get 2 inches
 } catch {}
 let onPlan = () => {};      // the 3D room listens here
 function note(text, warn) { $('note').textContent = text; $('note').classList.toggle('warn', !!warn); }
@@ -213,7 +227,7 @@ function commit(before) {
 function change(edit, problem) {
   const next = copy(plan); edit(next);
   const ok = fit(next);
-  if (!ok) { note(problem || 'That does not fit on the wall.', true); drawPanel(); return false; }
+  if (!ok) { note(problem || fullWall(), true); drawPanel(); return false; }
   const before = plan; plan = ok; note(''); commit(before); return true;
 }
 function step(from, to) {
@@ -278,7 +292,7 @@ function drawPlan() {
   const wide = busy(0) && !busy(2) ? 2 : 0, long = busy(3) && !busy(1) ? 1 : 3;
   s += line(wide, 0, p.w, busy(wide) ? -0.85 : -0.42, show(p.w)) + line(long, 0, p.d, busy(long) ? -0.85 : -0.42, show(p.d));
   const i = p.items[picked];
-  if (i) { const L = wallLength(p, i.wall), n = 0.34; s += line(i.wall, 0, i.at, n, show(i.at)) + line(i.wall, i.at, i.at + i.w, n, show(i.w), true) + line(i.wall, i.at + i.w, L, n, show(L - i.at - i.w)); }
+  if (i) { const L = wallLength(p, i.wall), n = 0.34; const gap = (a, b) => b - a > 0.005 ? line(i.wall, a, b, n, show(b - a)) : ''; s += gap(0, i.at) + gap(i.at + i.w, L) + line(i.wall, i.at, i.at + i.w, n, show(i.w), true); }
   const focus = document.activeElement?.closest?.('#plan .item')?.dataset.i;
   svg.innerHTML = s;
   if (focus !== undefined) svg.querySelector(`.item[data-i="${focus}"]`)?.focus({ preventScroll: true });
@@ -320,7 +334,7 @@ svg.addEventListener('pointermove', e => {
     const f = frame2(plan, drag.wall), k = drag.wall % 2 ? 'w' : 'd';
     const pull = -((p[0] - drag.start[0]) * f.n[0] + (p[1] - drag.start[1]) * f.n[1]);
     const next = copy(drag.before); next[k] = snap(drag.before[k] + 2 * pull);
-    const ok = fit(next); if (!ok) { note('The items on that wall need the space.', true); return; }
+    const ok = fit(next); if (!ok) { note(fullWall(), true); return; }
     if (ok[k] === plan[k]) return;
     note(''); plan = ok;
   }
@@ -347,12 +361,12 @@ function drawFields() {
   const kind = i ? i.type + metric : '';
   if (kind !== shown) {
     shown = kind;
-    const list = !i ? [] : [['wall', 'Wall'], ['at', 'From left corner'], ['w', 'Width'], ['h', 'Height'], ...(i.type === 'window' ? [['sill', 'Height off floor']] : []), ...(i.type === 'door' ? [['hinge', 'Hinges']] : [])];
+    const list = !i ? [] : [['wall', 'Wall'], ['at', 'From left corner'], ['w', 'Opening width'], ['h', 'Opening height'], ...(i.type === 'window' ? [['sill', 'Height off floor']] : []), ...(i.type === 'door' ? [['hinge', 'Hinges']] : []), ...(i.type !== 'closet' ? [['trim', 'Molding width']] : [])];
     $('fields').innerHTML = list.map(([k, t]) => `<label class="f">${t}${k === 'wall' ? `<select id="it-wall">${WALLS.map((w, n) => `<option value="${n}">${w}</option>`).join('')}</select>` : k === 'hinge' ? '<select id="it-hinge"><option value="left">Left side</option><option value="right">Right side</option></select>' : `<input id="it-${k}" autocomplete="off">`}</label>`).join('');
   }
   const put = (id, v) => { const e = $(id); if (e) e.value = v; };
   for (const k of ['w', 'd', 'h']) put('room-' + k, show(plan[k]));
-  if (i) { $('selName').textContent = NAMES[i.type]; for (const k of ['at', 'w', 'h', 'sill']) if (i[k] !== undefined) put('it-' + k, show(i[k])); put('it-wall', i.wall); if (i.hinge) put('it-hinge', i.hinge); }
+  if (i) { $('selName').textContent = NAMES[i.type]; for (const k of ['at', 'w', 'h', 'sill']) if (i[k] !== undefined) put('it-' + k, show(i[k])); put('it-wall', i.wall); if (i.trim !== undefined) put('it-trim', showSmall(i.trim)); if (i.hinge) put('it-hinge', i.hinge); }
   const count = t => plan.items.filter(x => x.type === t).length;
   $('remove').disabled = !!i && i.type === 'window' && count('window') === 1;
   $('remove').title = $('remove').disabled ? 'The room needs one window for daylight' : '';
@@ -374,20 +388,21 @@ $('side').addEventListener('change', e => {
     if (a === null) { note(`There is no room for it on the ${WALLS[e.target.value].toLowerCase()} wall.`, true); drawPanel(); return; }
     return change(p => { p.items[n].wall = +e.target.value; p.items[n].at = a; });
   }
-  const v = read(e.target.value);
+  const small = k === 'trim', style = small ? showSmall : show, old = (group === 'room' ? plan : i)[k];
+  const v = read(e.target.value, small ? SIZE.trim[1] : k === 'at' ? 7.5 : SIZE[group === 'room' ? 'room' : i.type][k][1], small);
   if (v === null) { note(metric ? 'Type a size such as 4.2 or 420 cm.' : 'Type a size such as 13\' 9" or 165".', true); drawPanel(); return; }
-  if (e.target.value === show(group === 'room' ? plan[k] : i[k])) return;
+  if (e.target.value === style(old)) return;
   let used;
   if (k === 'at') { const next = copy(plan); used = nearest(next, next.items[n], i.wall, v); change(p => { p.items[n].at = used ?? i.at; }); }
-  else if (change(p => { (group === 'room' ? p : p.items[n])[k] = v; }, 'That size does not fit with everything else on the wall.')) used = (group === 'room' ? plan : plan.items[n])[k];
-  if (used !== undefined && used !== null && Math.abs(used - v) > 0.007) note(`The closest size that fits is ${show(used)}.`, true);
+  else if (change(p => { (group === 'room' ? p : p.items[n])[k] = v; })) used = (group === 'room' ? plan : plan.items[n])[k];
+  if (used !== undefined && used !== null && Math.abs(used - v) > 0.002) note(`The closest size that fits is ${style(used)}.`, true);
 });
 $('side').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.f input')) e.target.blur(); });
 $('side').addEventListener('focusin', e => { if (e.target.matches('.f input')) e.target.select(); });
 $('side').addEventListener('click', e => {
   const type = e.target.dataset?.add; if (!type) return;
   const next = copy(plan), it = { type, ...FRESH[type] };
-  it.h = Math.min(it.h, plan.h - ABOVE - (it.sill || 0));
+  it.h = Math.min(it.h, plan.h - above(type) - (it.sill || 0));
   for (const small of [1, 0.75, 0.5]) for (const wall of [1, 3, 0, 2]) {
     it.w = Math.max(SIZE[type].w[0], FRESH[type].w * small);
     const a = nearest(next, it, wall, (wallLength(next, wall) - it.w) / 2);
@@ -602,6 +617,7 @@ const detail = uniform(1);  // 0 gives flat colors, 1 gives full surface detail
 const half = uniform(new THREE.Vector2(2, 2));
 const mat = (o, kind = 'thing') => { const m = new THREE.MeshStandardNodeMaterial(o); lit.push([m, kind]); return m; };
 const trimMat = mat({ color: PAINT.trim, roughness: 0.38 });
+const returnMat = mat({ color: PAINT.wall, roughness: 0.66 });
 const outerMat = mat({ color: PAINT.trim, roughness: 0.6, shadowSide: THREE.FrontSide }); // blocks the sun with its outer face
 const plateMat = mat({ color: '#fbfaf6', roughness: 0.3 });
 const shadeMat = mat({ color: '#fffdf6', roughness: 0.45 });
@@ -683,27 +699,41 @@ function surface(parent, k, w, h, holes = []) {
   g.setAttribute('uv1', new THREE.Float32BufferAttribute(unit, 2));
   const o = new THREE.Mesh(g, faceMats[k]); o.receiveShadow = true; parent.add(o); return o;
 }
-const TRIM = 0.075, SHELL = 0.14, GAP = 0.012, BACK = -0.0115; // the outer walls start just behind the inside surfaces, and the trim reaches back to them
+const SHELL = 0.14, GAP = 0.012, BACK = -0.0115; // the outer walls start just behind the inside surfaces, and the trim reaches back to them
 const baseShape = new THREE.Shape(points([[0, 0], [0.016, 0], [0.016, 0.078], [0.012, 0.086], [0.0064, 0.094], [0.0048, 0.1], [0, 0.1]]));
 const knobShape = points([[0, 0], [0.031, 0], [0.031, 0.005], [0.012, 0.009], [0.011, 0.028], [0.022, 0.036], [0.027, 0.048], [0.022, 0.06], [0.01, 0.065], [0, 0.066]]);
 
+// The molding: two sides and a top, cut short where it meets a corner, the ceiling or its neighbour
+function molding(g, x0, x1, y0, y1, [left, right, top]) {
+  const t = 0.018;
+  if (left > 0.002) block(g, x0 - left, y0, BACK, x0, y1 + top, t, trimMat);
+  if (right > 0.002) block(g, x1, y0, BACK, x1 + right, y1 + top, t, trimMat);
+  if (top > 0.002) block(g, x0, y1, BACK, x1, y1 + top, t, trimMat);
+}
+// Lines the thickness of the wall around an opening
+function lining(g, x0, x1, y0, y1, m, sill) {
+  const e = 0.002, z0 = -SHELL + 0.003, z1 = -0.0004;
+  block(g, x0 - 0.02, y0, z0, x0 + e, y1, z1, m, 0); block(g, x1 - e, y0, z0, x1 + 0.02, y1, z1, m, 0);
+  block(g, x0 - 0.02, y1 - e, z0, x1 + 0.02, y1 + 0.02, z1, m, 0); if (sill) block(g, x0 - 0.02, y0 - 0.02, z0, x1 + 0.02, y0 + e, z1, m, 0);
+}
 // The parts below are built in the wall's own space: x along the wall from its left corner, y up, z into the room.
-function buildWindow(g, i) {
-  const x0 = i.at, x1 = i.at + i.w, y0 = i.sill, y1 = i.sill + i.h, c = TRIM, t = 0.02;
-  block(g, x0 - c, y0, BACK, x0, y1, t, trimMat); block(g, x1, y0, BACK, x1 + c, y1, t, trimMat);
-  block(g, x0 - c - 0.012, y1, BACK, x1 + c + 0.012, y1 + c + 0.01, t + 0.006, trimMat);
-  block(g, x0 - c - 0.02, y0 - 0.03, -0.09, x1 + c + 0.02, y0, 0.06, trimMat, 0.008);
-  block(g, x0 - c, Math.max(0, y0 - 0.1), 0, x1 + c, y0 - 0.03, t, trimMat);
+function buildWindow(g, i, trim) {
+  const x0 = i.at, x1 = i.at + i.w, y0 = i.sill, y1 = i.sill + i.h, [left, right] = trim;
+  lining(g, x0, x1, y0, y1, trimMat, true);
+  molding(g, x0, x1, y0, y1, trim);
+  if (i.trim > 0.002) { // the ledge, and the molding under it
+    block(g, x0 - left, y0 - 0.025, -0.09, x1 + right, y0 + 0.003, 0.05, trimMat, 0.008);
+    block(g, x0 - left, Math.max(0, y0 - 0.025 - i.trim), BACK, x1 + right, y0 - 0.025, 0.018, trimMat);
+  }
   const a = -0.13, b = -0.085, s = 0.045, m = (x0 + x1) / 2;
   block(g, x0, y0, a, x0 + s, y1, b, plateMat); block(g, x1 - s, y0, a, x1, y1, b, plateMat);
   block(g, x0 + s, y0, a, x1 - s, y0 + s, b, plateMat); block(g, x0 + s, y1 - s, a, x1 - s, y1, b, plateMat);
   if (i.w >= i.h * 0.8) { block(g, m - 0.028, y0 + s, a, m + 0.028, y1 - s, b + 0.008, plateMat); block(g, m - 0.012, (y0 + y1) / 2 - 0.1, b + 0.008, m + 0.012, (y0 + y1) / 2 + 0.02, b + 0.026, metal, 0.006); }
   else { const y = (y0 + y1) / 2; block(g, x0 + s, y - 0.028, a, x1 - s, y + 0.028, b + 0.008, plateMat); block(g, m - 0.05, y + 0.028, b - 0.02, m + 0.05, y + 0.04, b + 0.012, metal, 0.004); }
 }
-function buildDoor(g, i, clear) {
-  const x0 = i.at, x1 = i.at + i.w, h = i.h, c = TRIM;
-  block(g, x0 - c, 0, BACK, x0, h, 0.02, trimMat); block(g, x1, 0, BACK, x1 + c, h, 0.02, trimMat);
-  block(g, x0 - c - 0.012, h, BACK, x1 + c + 0.012, h + c + 0.01, 0.026, trimMat);
+function buildDoor(g, i, trim, clear) {
+  const x0 = i.at, x1 = i.at + i.w, h = i.h, [tl, tr] = trim;
+  molding(g, x0, x1, 0, h, trim);
   const l = x0 + 0.004, r = x1 - 0.004, s = 0.11, f = 0.012;
   block(g, l, 0.008, 0, l + s, h - 0.004, f, trimMat); block(g, r - s, 0.008, 0, r, h - 0.004, f, trimMat);
   for (const [a, b] of [[0.008, 0.2], [0.94, 1.06], [h - 0.124, h - 0.004]]) block(g, l + s, a, 0, r - s, b, f, trimMat);
@@ -712,7 +742,7 @@ function buildDoor(g, i, clear) {
   add(new THREE.LatheGeometry(knobShape, 40), brass, left ? l + 0.06 : r - 0.06, 1, f, g).rotation.x = Math.PI / 2;
   for (const y of [0.25, h / 2, h - 0.22]) add(new THREE.CylinderGeometry(0.007, 0.007, 0.09, 12), brass, left ? x1 - 0.002 : x0 + 0.002, y, 0.018, g);
   // Light switch beside the knob, or on the other side if that is taken
-  for (const x of left ? [x0 - 0.245, x1 + 0.17] : [x1 + 0.17, x0 - 0.245]) if (clear(x - 0.03, x + 0.105)) {
+  for (const x of left ? [x0 - tl - 0.175, x1 + tr + 0.1] : [x1 + tr + 0.1, x0 - tl - 0.175]) if (clear(x - 0.03, x + 0.105)) {
     block(g, x, 1.1, 0, x + 0.075, 1.22, 0.007, plateMat); block(g, x + 0.023, 1.127, 0, x + 0.052, 1.193, 0.012, plateMat, 0.002); break;
   }
 }
@@ -722,9 +752,8 @@ const haze = uniform(new THREE.Color(0.5, 0.5, 0.5)), nested = uniform(0).onRend
 const mirrorPool = []; // mirrors are kept between changes, as they are slow to set up
 const closetDoors = [];
 function buildCloset(g, i, n) {
-  const x0 = i.at, x1 = i.at + i.w, h = i.h, c = TRIM, zb = -CLOSET_DEPTH, e = 0.001, b = 0.05;
-  block(g, x0 - c, 0, BACK, x0, h, 0.02, trimMat); block(g, x1, 0, BACK, x1 + c, h, 0.02, trimMat);
-  block(g, x0 - c - 0.012, h, BACK, x1 + c + 0.012, h + c + 0.01, 0.026, trimMat);
+  const x0 = i.at, x1 = i.at + i.w, h = i.h, zb = -CLOSET_DEPTH, e = 0.001, b = 0.05;
+  lining(g, x0, x1, 0, h, returnMat); // no frame: the painted wall turns the corner into the opening
   // Inside faces, then thick outer panels that keep the sun out
   block(g, x0 - 0.02, 0, zb, x0 + e, h, -e, nook, 0); block(g, x1 - e, 0, zb, x1 + 0.02, h, -e, nook, 0);
   block(g, x0, 0, zb - e, x1, h, zb + 0.012, nook, 0); block(g, x0, h - e, zb, x1, h + 0.02, -e, nook, 0); block(g, x0, -0.02, zb, x1, e, -e, nook, 0);
@@ -787,28 +816,31 @@ function build() {
       x = q.a1;
     }
     block(g, x, -SHELL, -SHELL, L + SHELL, h + SHELL, -GAP, outerMat, 0);
-    const clear = (a, b) => a > 0.03 && b < L - 0.03 && on.every(i => b < i.at - 0.09 || a > i.at + i.w + 0.09);
-    for (const i of on) {
+    const clear = (a, b) => a > 0.03 && b < L - 0.03 && on.every(i => b < i.at - (i.trim || 0) || a > i.at + i.w + (i.trim || 0));
+    // Molding on one side: as wide as asked, or as wide as the wall allows
+    const side = (i, next, gap) => Math.min(i.trim || 0, next ? Math.max(gap - (next.trim || 0), gap / 2) : gap);
+    const trimOf = (i, k) => { const p = on[k - 1], n = on[k + 1]; return [side(i, p, i.at - (p ? p.at + p.w : 0)), side(i, n, (n ? n.at : L) - i.at - i.w), Math.min(i.trim || 0, h - i.h - (i.sill || 0) - 0.001)]; };
+    for (const [k, i] of on.entries()) {
       if (i.type === 'window') {
-        buildWindow(g, i);
+        buildWindow(g, i, trimOf(i, k));
         if (!skyLights[lamp]) { skyLights[lamp] = new THREE.RectAreaLight(new THREE.Color(SKY[0] / 6.2, SKY[1] / 6.2, SKY[2] / 6.2), 6.2, 1, 1); scene.add(skyLights[lamp]); }
         const s = skyLights[lamp++], a = i.at + i.w / 2, px = f.o[0] + f.u[0] * a - f.n[0] * 0.004, pz = f.o[1] + f.u[1] * a - f.n[1] * 0.004;
         s.width = i.w; s.height = i.h; s.position.set(px, i.sill + i.h / 2, pz); s.lookAt(px + f.n[0], s.position.y, pz + f.n[1]);
-      } else if (i.type === 'door') buildDoor(g, i, clear);
+      } else if (i.type === 'door') buildDoor(g, i, trimOf(i, k), clear);
       else buildCloset(g, i, closets++);
     }
     // Baseboards between doors and closets, and a socket in the widest stretch
     let from = 0, best = [0, 0];
     for (const i of [...on.filter(i => i.type !== 'window'), null]) {
-      const to = i ? i.at - TRIM : L;
+      const to = i ? i.at - (i.trim || 0) : L;
       if (to > from + 0.005) {
         const o = add(new THREE.ExtrudeGeometry(baseShape, { depth: to - from, bevelEnabled: false }), trimMat, 0, 0, 0, g);
         o.matrixAutoUpdate = false; o.matrix.makeBasis(V(0, 0, 1), V(0, 1, 0), V(-1, 0, 0)).setPosition(to, 0, 0);
         if (to - from > best[1] - best[0]) best = [from, to];
       }
-      if (i) from = i.at + i.w + TRIM;
+      if (i) from = i.at + i.w + (i.trim || 0);
     }
-    if (best[1] - best[0] > 0.4 && on.every(i => i.type !== 'window' || i.sill > 0.55)) {
+    if (best[1] - best[0] > 0.4 && on.every(i => i.type !== 'window' || i.sill - i.trim > 0.47)) {
       const c = best[0] + (best[1] - best[0]) * 0.3;
       block(g, c - 0.037, 0.3, 0, c + 0.037, 0.42, 0.007, plateMat);
       for (const y of [0.332, 0.388]) block(g, c - 0.0165, y - 0.018, 0, c + 0.0165, y + 0.018, 0.009, plateMat, 0.002);
