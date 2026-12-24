@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bedroom designer sample room</title>
+<meta name="claude:search" content="A 3D sample bedroom that runs in the browser. Look around an empty room with an oak floor, a sunny window, a door and a closet with sliding mirror doors that open on click. A slider sets how realistic the picture is. Also known as a room planner, interior design viewer or first-person 3D room.">
+<style>
+:root{color-scheme:light dark;--panel:light-dark(#fffffff0,#1d2425ee);--ink:light-dark(#1c2627,#eef3f2);--soft:light-dark(#566465,#a9b8b7);--line:light-dark(#d3dcdb,#3b4748);--accent:light-dark(#1f6f6b,#7fd1c8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#aebcbb;color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-4px}
+#view.drag{cursor:grabbing}#view.door{cursor:pointer}
+#panel{position:fixed;left:16px;right:16px;bottom:16px;margin:auto;max-width:860px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between;padding:14px 18px;background:var(--panel);border-radius:14px}
+#real{flex:1 1 260px}
+#real label{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+#real output{font-weight:400;color:var(--soft)}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--accent)}
+#views{display:flex;flex-wrap:wrap;gap:8px}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.main{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#10201f);font-weight:600}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#hint{flex:1 1 100%;margin:0;font-size:14px;color:var(--soft)}
+#wait{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px;background:#dfe6e4;color:#1c2627;transition:opacity .5s}
+#wait b{font-size:32px;line-height:1.05;margin-bottom:8px}
+#wait.done{opacity:0;pointer-events:none}
+@media(max-width:600px){#panel{left:8px;right:8px;bottom:8px;padding:12px}#hint{display:none}#views button{flex:1 1 auto;padding:0 10px}}
+@media(prefers-reduced-motion:reduce){#wait{transition:none}}
+</style>
+<script type="importmap">
+{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+"three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+"three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D view of the bedroom. Drag to look around, use the arrow keys to walk."></canvas>
+<div id="panel">
+  <div id="real">
+    <label for="level">Realism <output id="levelName" for="level">High</output></label>
+    <input type="range" id="level" min="1" max="4" step="1" value="3">
+  </div>
+  <div id="views">
+    <button class="main" id="slide">Slide closet door</button>
+    <button data-view="room">Room</button>
+    <button data-view="closet">Closet</button>
+    <button data-view="window">Window</button>
+    <button data-view="door">Door</button>
+  </div>
+  <p id="hint">Drag to look. Arrow keys or scroll to walk. Click a mirror to slide it.</p>
+</div>
+<div id="wait" role="status"><b>Sample bedroom</b><span id="waitText">Loading the 3D tools…</span></div>
+
+<script type="module">
+const waitText = document.getElementById('waitText');
+const fail = m => { waitText.textContent = m; };
+try { await start(); }
+catch (e) { console.error(e); fail('The 3D view could not start in this browser. Try a current version of Chrome, Edge, Safari or Firefox.'); }
+
+async function start() {
+const THREE = await import('three/webgpu');
+const TSL = await import('three/tsl');
+const { ao } = await import('three/addons/tsl/display/GTAONode.js');
+const { RectAreaLightTexturesLib } = await import('three/addons/lights/RectAreaLightTexturesLib.js');
+const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
+const { reflector, pass, mrt, normalView, builtinAOContext, screenUV, uniform, texture, uv, mix, lights, positionWorld, smoothstep } = TSL;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const pause = () => new Promise(r => setTimeout(r, 20));
+
+/* ---------- Measurements, in metres ----------
+   x runs left to right, y up, z towards the wall with the door. */
+const ROOM = { w: 4.2, h: 2.6, d: 3.6 };
+const X = ROOM.w / 2, H = ROOM.h, Z = ROOM.d / 2;
+const CLOSET = { x0: -1.75, x1: 0.75, h: 2.2, depth: 0.62 };           // in the back wall
+const WINDOW = { z0: -1.0, z1: 0.6, y0: 0.85, y1: 2.2 };               // in the right wall
+const DOOR = { x0: -1.0, x1: -0.18, h: 2.04 };                         // in the front wall
+
+/* ---------- Light and paint ---------- */
+const SUN_DIR = V(1, 0.78, 0.22).normalize();       // points at the sun
+const SUN = [30, 27.2, 23];                         // sunlight strength, red green blue
+const SKY = [4.6, 5.3, 6.2];                        // brightness of the sky through the window
+const PAINT = { wall: '#b7c6c4', ceiling: '#f3f2ee', trim: '#f4f3ef' };
+const OAK = [0.40, 0.27, 0.165];                   // average floor color, linear
+const lin = hex => new THREE.Color(hex).toArray();
+
+/* ---------- Renderer ---------- */
+const canvas = document.getElementById('view');
+// WebGL works in every current browser. Remove forceWebGL to use WebGPU, once that has been tested.
+const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: true });
+await renderer.init();
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.8;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+THREE.RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0.25, 0.24, 0.22);
+const camera = new THREE.PerspectiveCamera(58, 1, 0.03, 60);
+camera.rotation.order = 'YXZ';
+
+/* ---------- Bounced light ----------
+   Light enters by the window, then bounces between the surfaces of the room.
+   Each surface gets a small grid. Every cell looks out along many rays and adds
+   up what it sees. Repeating that gives one more bounce each time. */
+waitText.textContent = 'Working out how daylight bounces…';
+await pause();
+const FACES = [ // o: corner, u and v: edges, n: direction into the room
+  { id: 'floor',   o: V(-X, 0, Z),  u: V(2 * X, 0, 0), v: V(0, 0, -2 * Z), n: V(0, 1, 0),  c: OAK },
+  { id: 'ceiling', o: V(-X, H, -Z), u: V(2 * X, 0, 0), v: V(0, 0, 2 * Z),  n: V(0, -1, 0), c: lin(PAINT.ceiling) },
+  { id: 'back',    o: V(-X, 0, -Z), u: V(2 * X, 0, 0), v: V(0, H, 0),      n: V(0, 0, 1),  c: lin(PAINT.wall) },
+  { id: 'front',   o: V(X, 0, Z),   u: V(-2 * X, 0, 0), v: V(0, H, 0),     n: V(0, 0, -1), c: lin(PAINT.wall) },
+  { id: 'right',   o: V(X, 0, -Z),  u: V(0, 0, 2 * Z), v: V(0, H, 0),      n: V(-1, 0, 0), c: lin(PAINT.wall) },
+  { id: 'left',    o: V(-X, 0, Z),  u: V(0, 0, -2 * Z), v: V(0, H, 0),     n: V(1, 0, 0),  c: lin(PAINT.wall) }
+];
+const face = Object.fromEntries(FACES.map(f => [f.id, f]));
+const GRID = 36;
+const inWindow = (y, z) => y > WINDOW.y0 && y < WINDOW.y1 && z > WINDOW.z0 && z < WINDOW.z1;
+const inMirror = (x, y) => y < CLOSET.h && x > CLOSET.x0 && x < CLOSET.x1;
+
+// Follows one ray from inside the room. Adds the light it finds to out.
+function look(px, py, pz, dx, dy, dz, out, withSky) {
+  for (let hop = 0; hop < 3; hop++) {
+    const tx = dx > 0 ? (X - px) / dx : dx < 0 ? (-X - px) / dx : 1e9;
+    const ty = dy > 0 ? (H - py) / dy : dy < 0 ? -py / dy : 1e9;
+    const tz = dz > 0 ? (Z - pz) / dz : dz < 0 ? (-Z - pz) / dz : 1e9;
+    const t = Math.min(tx, ty, tz);
+    px += dx * t; py += dy * t; pz += dz * t;
+    let f, a, b;
+    if (t === tx) {
+      if (dx > 0) {
+        if (inWindow(py, pz)) { if (withSky) for (let k = 0; k < 3; k++) out[k] += SKY[k]; return; }
+        f = face.right; a = (pz + Z) / (2 * Z);
+      } else { f = face.left; a = (Z - pz) / (2 * Z); }
+      b = py / H;
+    } else if (t === ty) {
+      a = (px + X) / (2 * X);
+      if (dy > 0) { f = face.ceiling; b = (pz + Z) / (2 * Z); } else { f = face.floor; b = (Z - pz) / (2 * Z); }
+    } else {
+      if (dz < 0 && inMirror(px, py)) { dz = -dz; pz = -Z + 1e-5; continue; }
+      b = py / H;
+      if (dz < 0) { f = face.back; a = (px + X) / (2 * X); } else { f = face.front; a = (X - px) / (2 * X); }
+    }
+    const i = Math.min(GRID - 1, Math.max(0, a * GRID | 0)), j = Math.min(GRID - 1, Math.max(0, b * GRID | 0));
+    const q = (j * GRID + i) * 3;
+    out[0] += f.glow[q]; out[1] += f.glow[q + 1]; out[2] += f.glow[q + 2];
+    return;
+  }
+}
+// Share of a cell that the sun reaches through the window.
+function sunOn(p, n) {
+  const c = n.dot(SUN_DIR);
+  if (c <= 0) return 0;
+  const t = (X - p.x) / SUN_DIR.x;
+  return inWindow(p.y + SUN_DIR.y * t, p.z + SUN_DIR.z * t) ? c : 0;
+}
+const RAYS = 420, dirs = [];
+for (let i = 0; i < RAYS; i++) {
+  const r = Math.sqrt((i + 0.5) / RAYS), a = i * 2.399963;
+  dirs.push([r * Math.cos(a), r * Math.sin(a), Math.sqrt(1 - r * r)]);
+}
+for (const f of FACES) {
+  f.U = f.u.clone().normalize(); f.W = f.v.clone().normalize();
+  f.direct = new Float32Array(GRID * GRID * 3);
+  f.bounce = new Float32Array(GRID * GRID * 3);
+  f.glow = new Float32Array(GRID * GRID * 3);
+  const p = V(0, 0, 0);
+  for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
+    let s = 0;
+    for (let k = 0; k < 16; k++) {
+      p.copy(f.o).addScaledVector(f.u, (i + (k % 4 + 0.5) / 4) / GRID).addScaledVector(f.v, (j + ((k >> 2) + 0.5) / 4) / GRID);
+      s += sunOn(p, f.n) / 16;
+    }
+    for (let k = 0; k < 3; k++) f.direct[(j * GRID + i) * 3 + k] = s * SUN[k];
+  }
+}
+for (let round = 0; round < 5; round++) {
+  // Round 0 looks only at the sky. Its result counts as direct light.
+  for (const f of FACES) {
+    const out = [0, 0, 0], p = V(0, 0, 0);
+    for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
+      p.copy(f.o).addScaledVector(f.u, (i + 0.5) / GRID).addScaledVector(f.v, (j + 0.5) / GRID).addScaledVector(f.n, 1e-4);
+      out[0] = out[1] = out[2] = 0;
+      for (const [a, b, c] of dirs) look(p.x, p.y, p.z,
+        f.U.x * a + f.W.x * b + f.n.x * c, f.U.y * a + f.W.y * b + f.n.y * c, f.U.z * a + f.W.z * b + f.n.z * c, out, round === 0);
+      const q = (j * GRID + i) * 3;
+      for (let k = 0; k < 3; k++) {
+        const e = out[k] * Math.PI / RAYS;
+        if (round === 0) f.direct[q + k] += e; else f.bounce[q + k] = e;
+      }
+    }
+  }
+  for (const f of FACES) for (let q = 0; q < f.glow.length; q++) f.glow[q] = (f.direct[q] + f.bounce[q]) * f.c[q % 3] / Math.PI;
+}
+for (const f of FACES) {
+  const data = new Uint16Array(GRID * GRID * 4), half = THREE.DataUtils.toHalfFloat;
+  for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
+    for (let k = 0; k < 3; k++) {
+      let s = 0, n = 0;
+      for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) {
+        const x = i + a, y = j + b;
+        if (x >= 0 && y >= 0 && x < GRID && y < GRID) { s += f.bounce[(y * GRID + x) * 3 + k]; n++; }
+      }
+      data[(j * GRID + i) * 4 + k] = half(s / n);
+    }
+    data[(j * GRID + i) * 4 + 3] = half(1);
+  }
+  f.map = new THREE.DataTexture(data, GRID, GRID, THREE.RGBAFormat, THREE.HalfFloatType);
+  f.map.minFilter = f.map.magFilter = THREE.LinearFilter;
+  f.map.channel = 1;
+  f.map.needsUpdate = true;
+}
+// The same bounced light, seen from the middle of the room, for trim and objects.
+const probe = new THREE.LightProbe();
+{
+  const N = 2000, sh = probe.sh.coefficients, basis = new Array(9), c = [0, 0, 0], d = V(0, 0, 0);
+  for (let i = 0; i < N; i++) {
+    const y = 1 - (i + 0.5) * 2 / N, r = Math.sqrt(1 - y * y), a = i * 2.399963;
+    d.set(r * Math.cos(a), y, r * Math.sin(a));
+    c[0] = c[1] = c[2] = 0;
+    look(0, 1.2, 0, d.x, d.y, d.z, c, false);
+    THREE.SphericalHarmonics3.getBasisAt(d, basis);
+    for (let k = 0; k < 9; k++) { sh[k].x += c[0] * basis[k] * 4 * Math.PI / N; sh[k].y += c[1] * basis[k] * 4 * Math.PI / N; sh[k].z += c[2] * basis[k] * 4 * Math.PI / N; }
+  }
+}
+
+/* ---------- Lamps ---------- */
+const sun = new THREE.DirectionalLight(new THREE.Color(SUN[0] / 30, SUN[1] / 30, SUN[2] / 30), 30);
+sun.position.copy(SUN_DIR).multiplyScalar(8).add(V(0, 1, 0));
+sun.target.position.set(0, 1, 0);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -3.6, right: 3.6, top: 3.4, bottom: -3.4, near: 1, far: 16 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012;
+const skyLight = new THREE.RectAreaLight(new THREE.Color(SKY[0] / 6.2, SKY[1] / 6.2, SKY[2] / 6.2), 6.2, WINDOW.z1 - WINDOW.z0, WINDOW.y1 - WINDOW.y0);
+skyLight.position.set(X + 0.004, (WINDOW.y0 + WINDOW.y1) / 2, (WINDOW.z0 + WINDOW.z1) / 2);
+skyLight.lookAt(-X, skyLight.position.y, skyLight.position.z);
+scene.add(sun, sun.target, skyLight, probe);
+const shellLights = lights([sun, skyLight]);        // walls carry their bounced light in a map
+const thingLights = lights([sun, skyLight, probe]);
+const nookLights = lights([sun, probe]);            // window light does not reach into the closet
+
+/* ---------- Surface textures ---------- */
+waitText.textContent = 'Laying the oak floor…';
+await pause();
+let seed = 7;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const T = new Float32Array(65536).map(() => rnd());
+function noise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y); let a = x - i, b = y - j;
+  a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
+  const g = (p, q) => T[((q & 255) << 8) | (p & 255)];
+  return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b;
+}
+function pixels(w, h, paint, color) {
+  const d = new Uint8Array(w * h * 4), o = [0, 0, 0];
+  for (let y = 0, q = 0; y < h; y++) for (let x = 0; x < w; x++, q += 4) {
+    paint(x, y, o);
+    d[q] = Math.max(0, Math.min(255, o[0])); d[q + 1] = Math.max(0, Math.min(255, o[1])); d[q + 2] = Math.max(0, Math.min(255, o[2])); d[q + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, w, h);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 16;
+  if (color) t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+// Boards run from the door wall to the closet. The picture covers the whole floor, so nothing repeats.
+const FW = 2048, FH = 1756, BOARD = 0.14;
+const rows = Array.from({ length: Math.ceil(ROOM.w / BOARD) }, () => {
+  const cuts = [-rnd() * 1.6]; while (cuts.at(-1) < ROOM.d) cuts.push(cuts.at(-1) + 1.1 + rnd() * 0.9);
+  return cuts.map(at => ({ at, tone: rnd(), shift: rnd() * 200, warm: rnd() }));
+});
+const boards = new Float32Array(FW * FH * 3);
+{
+  for (let y = 0, q = 0; y < FH; y++) for (let x = 0; x < FW; x++, q += 3) {
+    const mx = (x + 0.5) / FW * ROOM.w, my = (y + 0.5) / FH * ROOM.d;
+    const r = Math.min(rows.length - 1, mx / BOARD | 0), row = rows[r];
+    let k = 0; while (k + 1 < row.length && row[k + 1].at < my) k++;
+    const b = row[k], ax = mx - r * BOARD;
+    const end = Math.min(my - b.at, (row[k + 1]?.at ?? 99) - my);
+    const gap = Math.min(ax, BOARD - ax, end);
+    const wob = noise(my * 1.7 + b.shift, ax * 9 + b.shift) * 1.4 + noise(my * 5 + b.shift, ax * 22) * 0.35;
+    const ring = 0.5 + 0.5 * Math.sin((ax * 62 + wob * 7 + b.shift) * 1.6);
+    const pore = noise(my * 26 + b.shift, ax * 900 + b.shift * 3);
+    const fine = noise(my * 7 + b.shift, ax * 330);
+    boards[q] = 0.70 + b.tone * 0.26 + (ring - 0.5) * 0.07 + (fine - 0.5) * 0.16 - (pore > 0.74 ? (pore - 0.74) * 0.9 : 0);
+    boards[q + 1] = gap; boards[q + 2] = b.warm;
+  }
+}
+const edge = g => Math.min(1, g / 0.0022);
+const floorColor = pixels(FW, FH, (x, y, o) => {
+  const q = (y * FW + x) * 3, s = boards[q] * (0.32 + 0.68 * edge(boards[q + 1])), w = boards[q + 2];
+  o[0] = 212 * s; o[1] = (173 + w * 7) * s; o[2] = (131 + w * 12) * s;
+}, true);
+const floorData = pixels(FW, FH, (x, y, o) => {
+  const q = (y * FW + x) * 3;
+  o[0] = 255 * edge(boards[q + 1]) * (0.86 + 0.14 * boards[q]); o[1] = 255 * (0.54 - 0.24 * boards[q]); o[2] = 0;
+});
+const roller = pixels(256, 256, (x, y, o) => {
+  const n = (s, k) => { // the same value on opposite edges, so the pattern repeats cleanly
+    const a = x / 256, b = y / 256, f = (p, r) => noise(p * k + s, r * k + s);
+    return (f(a, b) * (1 - a) + f(a - 1, b) * a) * (1 - b) + (f(a, b - 1) * (1 - a) + f(a - 1, b - 1) * a) * b;
+  };
+  o[0] = o[1] = o[2] = 255 * (0.65 * n(40, 48) + 0.35 * n(90, 110));
+});
+
+/* ---------- Materials ---------- */
+const detail = uniform(1);  // 0 gives flat colors, 1 gives full surface detail
+const mat = (o, set = thingLights) => { const m = new THREE.MeshStandardNodeMaterial(o); m.lightsNode = set; return m; };
+const trimMat = mat({ color: PAINT.trim, roughness: 0.38 });
+const outerMat = mat({ color: PAINT.trim, roughness: 0.6, shadowSide: THREE.FrontSide }); // blocks the sun with its outer face
+const plateMat = mat({ color: '#fbfaf6', roughness: 0.3 });
+const metal = mat({ color: '#c9ccce', roughness: 0.32, metalness: 1 });
+const brass = mat({ color: '#b9a37c', roughness: 0.28, metalness: 1 });
+const nook = mat({ color: '#e6e4de', roughness: 0.8 }, nookLights);
+nook.colorNode = mix(TSL.color('#e6e4de').mul(0.16), TSL.color('#e6e4de').mul(0.85), smoothstep(-Z - CLOSET.depth, -Z, positionWorld.z));
+nook.side = THREE.DoubleSide;
+const shellMats = {};
+for (const f of FACES) {
+  const m = mat({ lightMap: f.map, roughness: 0.82 }, shellLights);
+  if (f.id === 'floor') {
+    const t = texture(floorColor, uv(0)), d = texture(floorData, uv(0));
+    m.colorNode = mix(TSL.vec3(...OAK), t.rgb, detail);
+    m.roughnessNode = mix(TSL.float(0.45), d.g, detail);
+    m.normalNode = TSL.bumpMap(texture(floorData, uv(0)).r, detail.mul(0.9));
+  } else {
+    m.color.set(f.id === 'ceiling' ? PAINT.ceiling : PAINT.wall);
+    m.roughness = f.id === 'ceiling' ? 0.95 : 0.66;
+    m.normalNode = TSL.bumpMap(texture(roller, uv(0).mul(2.2)).r, detail.mul(0.35));
+  }
+  shellMats[f.id] = m;
+}
+
+/* ---------- Building parts ---------- */
+const solids = [];
+function add(geo, m, x = 0, y = 0, z = 0, parent = scene) {
+  const o = new THREE.Mesh(geo, m);
+  o.position.set(x, y, z); o.castShadow = o.receiveShadow = true;
+  parent.add(o); return o;
+}
+// A box given by its two corners. The edges are slightly rounded so that they catch the light.
+function block(x0, y0, z0, x1, y1, z1, m, parent = scene, round = 0.003) {
+  const w = x1 - x0, h = y1 - y0, d = z1 - z0;
+  const g = round ? new RoundedBoxGeometry(w, h, d, 3, Math.min(round, w / 2.1, h / 2.1, d / 2.1)) : new THREE.BoxGeometry(w, h, d);
+  return add(g, m, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, parent);
+}
+// One inside surface of the room, with openings cut out. Openings are in metres from the surface's corner.
+function surface(f, holes = []) {
+  const w = f.u.length(), h = f.v.length(), s = new THREE.Shape([[0, 0], [w, 0], [w, h], [0, h]].map(p => new THREE.Vector2(...p)));
+  for (const [a, b, c, d] of holes) s.holes.push(new THREE.Path([[a, b], [a, d], [c, d], [c, b]].map(p => new THREE.Vector2(...p))));
+  const g = new THREE.ShapeGeometry(s), p = g.attributes.position, meters = [], unit = [];
+  for (let i = 0; i < p.count; i++) {
+    const a = p.getX(i), b = p.getY(i);
+    unit.push(a / w, b / h);
+    meters.push(...(f.id === 'floor' ? [a / w, b / h] : [a, b]));
+  }
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(meters, 2));
+  g.setAttribute('uv1', new THREE.Float32BufferAttribute(unit, 2));
+  const o = new THREE.Mesh(g, shellMats[f.id]);
+  o.matrix.makeBasis(f.U, f.W, f.n).setPosition(f.o); o.matrixAutoUpdate = false;
+  o.receiveShadow = true; scene.add(o); solids.push(o);
+}
+
+waitText.textContent = 'Building the room…';
+await pause();
+surface(face.floor); surface(face.ceiling); surface(face.left); surface(face.front);
+surface(face.back, [[CLOSET.x0 + X, 0, CLOSET.x1 + X, CLOSET.h]]);
+surface(face.right, [[WINDOW.z0 + Z, WINDOW.y0, WINDOW.z1 + Z, WINDOW.y1]]);
+
+// Thick outer walls stop sunlight from leaking in.
+{
+  const t = 0.14, e = 0.0015, o = outerMat, xo = X + t, back = -Z - CLOSET.depth;
+  const o1 = 0.03; // the pieces overlap by this much
+  block(-xo, H + e, back - t, xo, H + t, Z + t, o, scene, 0);
+  block(-xo, -t, back - t, xo, -e, Z + t, o, scene, 0);
+  block(-xo, -t, back - t, -X - e, H + t, Z + t, o, scene, 0);
+  block(-xo, -t, Z + e, xo, H + t, Z + t, o, scene, 0);
+  block(-xo, -t, back - t, xo, H + t, back - e, o, scene, 0);
+  block(X + e, -t, back - t, xo, WINDOW.y0, Z + t, o, scene, 0);
+  block(X + e, WINDOW.y1, back - t, xo, H + t, Z + t, o, scene, 0);
+  block(X + e + 0.001, WINDOW.y0 - o1, back - t, xo - 0.001, WINDOW.y1 + o1, WINDOW.z0, o, scene, 0);
+  block(X + e + 0.001, WINDOW.y0 - o1, WINDOW.z1, xo - 0.001, WINDOW.y1 + o1, Z + t, o, scene, 0);
+}
+
+// Baseboards
+{
+  const h = 0.1, t = 0.016;
+  const shape = new THREE.Shape([[0, 0], [t, 0], [t, h - 0.022], [t * 0.75, h - 0.014], [t * 0.4, h - 0.006], [t * 0.3, h], [0, h]].map(p => new THREE.Vector2(...p)));
+  const run = (from, to, y) => { // the wall is on the left of the direction of travel, seen from above
+    const L = from.distanceTo(to), g = new THREE.ExtrudeGeometry(shape, { depth: L, bevelEnabled: false });
+    const o = add(g, trimMat, from.x, y, from.z), dir = to.clone().sub(from).normalize();
+    o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 1, 0).cross(dir), V(0, 1, 0), dir));
+  };
+  run(V(-X, 0, -Z), V(-X, 0, Z), 0);
+  run(V(X, 0, Z), V(X, 0, -Z), 0);
+  run(V(-X, 0, Z), V(DOOR.x0 - 0.075, 0, Z), 0);
+  run(V(DOOR.x1 + 0.075, 0, Z), V(X, 0, Z), 0);
+  run(V(CLOSET.x0 - 0.075, 0, -Z), V(-X, 0, -Z), 0);
+  run(V(X, 0, -Z), V(CLOSET.x1 + 0.075, 0, -Z), 0);
+}
+
+// Window: trim, sill, frame and glass
+{
+  const { y0, y1, z0, z1 } = WINDOW, c = 0.075, t = 0.02, zm = (z0 + z1) / 2;
+  block(X - t, y0, z0 - c, X, y1, z0, trimMat);
+  block(X - t, y0, z1, X, y1, z1 + c, trimMat);
+  block(X - t - 0.006, y1, z0 - c - 0.012, X, y1 + c + 0.01, z1 + c + 0.012, trimMat);
+  block(X - 0.06, y0 - 0.03, z0 - c - 0.025, X + 0.09, y0, z1 + c + 0.025, trimMat, scene, 0.008);
+  block(X - t, y0 - 0.1, z0 - c, X, y0 - 0.03, z1 + c, trimMat);
+  const a = X + 0.085, b = X + 0.13, s = 0.045;
+  block(a, y0, z0, b, y1, z0 + s, plateMat); block(a, y0, z1 - s, b, y1, z1, plateMat);
+  block(a, y0, z0 + s, b, y0 + s, z1 - s, plateMat); block(a, y1 - s, z0 + s, b, y1, z1 - s, plateMat);
+  block(a - 0.008, y0 + s, zm - 0.028, b, y1 - s, zm + 0.028, plateMat);
+  block(a - 0.026, 1.42, zm - 0.012, a - 0.008, 1.54, zm + 0.012, metal, scene, 0.006);
+}
+// The view outside: sky, soft trees and a lawn
+{
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const g = c.getContext('2d'), s = g.createLinearGradient(0, 0, 0, 512);
+  s.addColorStop(0, '#8fb6dd'); s.addColorStop(0.5, '#dbe8f1'); s.addColorStop(0.62, '#e9eee9'); s.addColorStop(1, '#e9eee9');
+  g.fillStyle = s; g.fillRect(0, 0, 1024, 512);
+  const trees = (base, size, tint, blur, n) => {
+    g.filter = `blur(${blur}px)`;
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * 1100 - 40, r = size * (0.5 + rnd());
+      g.fillStyle = `hsl(${84 + rnd() * 26} ${16 + rnd() * 14}% ${tint + rnd() * 13}%)`;
+      g.beginPath(); g.ellipse(x, base - rnd() * size * 1.2, r, r * (0.7 + rnd() * 0.5), 0, 0, 7); g.fill();
+    }
+  };
+  trees(335, 15, 60, 4, 170); trees(368, 17, 34, 2, 330);
+  g.filter = 'blur(5px)'; g.fillStyle = '#8ba468'; g.fillRect(-20, 372, 1070, 160); g.filter = 'none';
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.MeshBasicNodeMaterial();
+  m.colorNode = texture(t).rgb.mul(4.2);
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(26, 13), m);
+  o.position.set(X + 9, 2.2, -0.2); o.rotation.y = -Math.PI / 2; scene.add(o);
+}
+
+// Room door with two recessed panels
+{
+  const { x0, x1, h } = DOOR, c = 0.075;
+  block(x0 - c, 0, Z - 0.02, x0, h, Z, trimMat);
+  block(x1, 0, Z - 0.02, x1 + c, h, Z, trimMat);
+  block(x0 - c - 0.012, h, Z - 0.026, x1 + c + 0.012, h + c + 0.01, Z, trimMat);
+  const g = 0.004, l = x0 + g, r = x1 - g, s = 0.11, f = Z - 0.012;
+  block(l, 0.008, f, l + s, h - g, Z, trimMat); block(r - s, 0.008, f, r, h - g, Z, trimMat);
+  for (const [a, b] of [[0.008, 0.2], [0.94, 1.06], [h - g - 0.12, h - g]]) block(l + s, a, f, r - s, b, Z, trimMat);
+  block(l + s, 0.2, Z - 0.003, r - s, h - 0.12, Z, trimMat, scene, 0);
+  const knob = new THREE.LatheGeometry([[0, 0], [0.031, 0], [0.031, 0.005], [0.012, 0.009], [0.011, 0.028], [0.022, 0.036], [0.027, 0.048], [0.022, 0.06], [0.01, 0.065], [0, 0.066]].map(p => new THREE.Vector2(...p)), 40);
+  add(knob, brass, r - 0.06, 1.0, f).rotation.x = -Math.PI / 2;
+  block(x1 + 0.17, 1.1, Z - 0.007, x1 + 0.245, 1.22, Z, plateMat);
+  block(x1 + 0.193, 1.127, Z - 0.012, x1 + 0.222, 1.193, Z, plateMat, scene, 0.002);
+}
+// Wall socket and ceiling light
+block(1.35, 0.3, -Z, 1.425, 0.42, -Z + 0.007, plateMat);
+for (const y of [0.332, 0.388]) block(1.371, y - 0.018, -Z, 1.404, y + 0.018, -Z + 0.009, plateMat, scene, 0.002);
+{
+  const shade = mat({ color: '#fffdf6', roughness: 0.45 });
+  add(new THREE.LatheGeometry([[0, -0.075], [0.09, -0.071], [0.15, -0.055], [0.178, -0.026], [0.18, 0]].map(p => new THREE.Vector2(...p)), 64), shade, 0, H - 0.012, 0);
+  add(new THREE.CylinderGeometry(0.19, 0.19, 0.014, 64), metal, 0, H - 0.007, 0);
+}
+
+/* ---------- Closet ---------- */
+const mirrors = [], closetDoors = [];
+{
+  const { x0, x1, h, depth } = CLOSET, c = 0.075, zb = -Z - depth;
+  // Trim around the opening
+  block(x0 - c, 0, -Z, x0, h, -Z + 0.02, trimMat);
+  block(x1, 0, -Z, x1 + c, h, -Z + 0.02, trimMat);
+  block(x0 - c - 0.012, h, -Z, x1 + c + 0.012, h + c + 0.01, -Z + 0.026, trimMat);
+  // Inside: walls, shelf and rail
+  const e = 0.001;
+  block(x0 - 0.02, 0, zb, x0, h, -Z - e, nook, scene, 0); block(x1, 0, zb, x1 + 0.02, h, -Z - e, nook, scene, 0);
+  block(x0, 0, zb - 0.001, x1, h, zb + 0.012, nook, scene, 0); block(x0, h, zb, x1, h + 0.02, -Z - e, nook, scene, 0);
+  block(x0, -0.02, zb, x1, 0.001, -Z - e, nook, scene, 0);
+  block(x0, 1.78, zb, x1, 1.803, zb + 0.4, nook);
+  const rail = add(new THREE.CylinderGeometry(0.014, 0.014, x1 - x0, 24), metal, (x0 + x1) / 2, 1.68, zb + 0.29); rail.rotation.z = Math.PI / 2;
+  // Wire hangers
+  const wire = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.012, 0.028], [0, 0.044], [-0.016, 0.03], [0, 0.008], [0, -0.03], [0.1, -0.07], [0.205, -0.115], [0.2, -0.128], [0, -0.13], [-0.2, -0.128], [-0.205, -0.115], [-0.1, -0.07], [0, -0.032]].map(([a, b]) => V(a, b, 0)), false, 'catmullrom', 0.25), 120, 0.0021, 8);
+  for (const x of [-1.42, -1.33, -1.1, -0.96, 0.1, 0.19, 0.42]) { const o = add(wire, metal, x, 1.66, zb + 0.29); o.rotation.y = Math.PI / 2 + (rnd() - 0.5) * 0.5; }
+  // Tracks
+  block(x0, h - 0.045, -Z - 0.105, x1, h, -Z - 0.012, metal, scene, 0.002);
+  block(x0, 0, -Z - 0.105, x1, 0.008, -Z - 0.012, metal, scene, 0.002);
+  // Two doors on separate tracks, so that they can pass each other
+  const w = (x1 - x0) / 2 + 0.025, top = h - 0.045, s = 0.026;
+  [[x0, -Z - 0.034], [x1 - w, -Z - 0.078]].forEach(([x, z], i) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+    block(0, 0.01, -0.014, s, top, 0.014, metal, g); block(w - s, 0.01, -0.014, w, top, 0.014, metal, g);
+    block(s, 0.01, -0.014, w - s, 0.01 + s * 1.5, 0.014, metal, g); block(s, top - s, -0.014, w - s, top, 0.014, metal, g);
+    block(s - 0.004, 0.04, -0.01, w - s + 0.004, top - 0.02, 0.003, nook, g, 0);
+    const glass = reflector({ resolutionScale: 1, samples: 4 });
+    const m = new THREE.MeshBasicNodeMaterial(); m.colorNode = glass.rgb.mul(TSL.vec3(0.9, 0.925, 0.915)); m.fog = false;
+    const y0 = 0.01 + s * 1.5, y1 = top - s, pane = new THREE.Mesh(new THREE.PlaneGeometry(w - 2 * s, y1 - y0), m);
+    pane.position.set(w / 2, (y0 + y1) / 2, 0.006); pane.add(glass.target); g.add(pane);
+    pane.userData.door = i; mirrors.push(glass); solids.push(pane);
+    closetDoors.push({ g, home: x, away: i ? x0 : x1 - w, open: false, from: x, to: x, t: 1 });
+  });
+}
+function slideDoor(i) {
+  const d = closetDoors[i];
+  d.open = !d.open; d.from = d.g.position.x; d.to = d.open ? d.away : d.home;
+  d.t = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0.999 : 0;
+  wake();
+}
+
+/* ---------- Reflections on metal ---------- */
+{
+  const rt = new THREE.CubeRenderTarget(128, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const cube = new THREE.CubeCamera(0.05, 40, rt); cube.position.set(0, 1.3, 0.2); scene.add(cube);
+  closetDoors.forEach(d => d.g.visible = false);
+  cube.update(renderer, scene);
+  closetDoors.forEach(d => d.g.visible = true);
+  scene.remove(cube);
+  for (const m of [metal, brass]) { m.envMap = rt.texture; m.needsUpdate = true; }
+}
+
+/* ---------- Realism levels ---------- */
+const LEVELS = [null,
+  { name: 'Sketch',   ratio: 1,   mirror: 0.4, shadow: 1024, soft: 1,   detail: 0, ao: 0 },
+  { name: 'Standard', ratio: 1,   mirror: 0.6, shadow: 2048, soft: 1.5, detail: 1, ao: 0 },
+  { name: 'High',     ratio: 1.5, mirror: 1,   shadow: 2048, soft: 2.5, detail: 1, ao: 12 },
+  { name: 'Ultra',    ratio: 2,   mirror: 1,   shadow: 4096, soft: 4,   detail: 1, ao: 24 }];
+let level = 0, pipeline = null, aoPass = null;
+function buildPipeline() {
+  const pre = pass(scene, camera, { samples: 0 });
+  pre.setMRT(mrt({ output: normalView }));
+  aoPass = ao(pre.getTextureNode('depth'), pre.getTextureNode(), camera);
+  aoPass.radius.value = 0.3;
+  const main = pass(scene, camera, { samples: 4 });
+  // The shading map fits the main camera only. Pictures inside the mirrors must not use it.
+  const own = uniform(1).onRenderUpdate(f => f.camera === camera ? 1 : 0);
+  main.contextNode = builtinAOContext(mix(TSL.float(1), aoPass.getTextureNode().sample(screenUV).r, own));
+  pipeline = new THREE.RenderPipeline(renderer, main);
+}
+function setLevel(n) {
+  level = n; const L = LEVELS[n];
+  document.getElementById('level').value = n;
+  document.getElementById('levelName').textContent = L.name;
+  detail.value = L.detail;
+  for (const m of mirrors) m.reflector.resolutionScale = L.mirror;
+  sun.shadow.radius = L.soft;
+  if (sun.shadow.mapSize.x !== L.shadow) { sun.shadow.mapSize.set(L.shadow, L.shadow); sun.shadow.map?.setSize(L.shadow, L.shadow); }
+  if (L.ao && !pipeline) buildPipeline();
+  if (L.ao) aoPass.samples.value = L.ao;
+  resize();
+  try { localStorage.setItem('bd-level', n); } catch {}
+}
+
+/* ---------- Looking and walking ---------- */
+const VIEWS = {
+  room:   { p: [-1.62, 1.5, 1.5],  look: [0.62, 1.12, -1.6] },
+  closet: { p: [0.55, 1.45, 0.95],  look: [-0.75, 1.1, -1.8] },
+  window: { p: [-1.35, 1.5, 0.75], look: [2.1, 1.3, -0.35] },
+  door:   { p: [1.35, 1.5, -1.0],  look: [-0.7, 1.05, 1.8] }
+};
+let yaw = 0, pitch = 0, trip = null, awake = false, last = 0;
+const keys = new Set(), pos = V(0, 1.5, 0);
+const aim = v => { const d = V(...v.look).sub(V(...v.p)); return { yaw: Math.atan2(-d.x, -d.z), pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)) }; };
+function goTo(name, now) {
+  const v = VIEWS[name], a = aim(v);
+  if (now || matchMedia('(prefers-reduced-motion:reduce)').matches) { pos.set(...v.p); yaw = a.yaw; pitch = a.pitch; trip = null; }
+  else { let dy = (a.yaw - yaw) % (2 * Math.PI); if (dy > Math.PI) dy -= 2 * Math.PI; if (dy < -Math.PI) dy += 2 * Math.PI;
+    trip = { t: 0, p0: pos.clone(), p1: V(...v.p), y0: yaw, dy, k0: pitch, k1: a.pitch }; }
+  wake();
+}
+function walk(f, s) {
+  pos.x += -Math.sin(yaw) * f + Math.cos(yaw) * s; pos.z += -Math.cos(yaw) * f - Math.sin(yaw) * s;
+  pos.x = Math.max(-X + 0.3, Math.min(X - 0.3, pos.x)); pos.z = Math.max(-Z + 0.3, Math.min(Z - 0.3, pos.z));
+}
+const ease = t => t * t * (3 - 2 * t);
+const MOVES = { arrowup: [1, 0], w: [1, 0], arrowdown: [-1, 0], s: [-1, 0], arrowleft: [0, -1], a: [0, -1], arrowright: [0, 1], d: [0, 1] };
+// Draws only while something moves, so an idle page uses almost no power.
+function wake() { if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(frame); } }
+function frame(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  let busy = false;
+  for (const k of keys) { const m = MOVES[k]; walk(m[0] * dt * 1.5, m[1] * dt * 1.5); busy = true; }
+  if (trip) {
+    trip.t = Math.min(1, trip.t + dt / 1.1); const e = ease(trip.t);
+    pos.lerpVectors(trip.p0, trip.p1, e); yaw = trip.y0 + trip.dy * e; pitch = trip.k0 + (trip.k1 - trip.k0) * e;
+    if (trip.t === 1) trip = null; busy = true;
+  }
+  for (const d of closetDoors) if (d.t < 1) { d.t = Math.min(1, d.t + dt / 1.2); d.g.position.x = d.from + (d.to - d.from) * ease(d.t); busy = true; }
+  draw();
+  if (busy) requestAnimationFrame(frame); else awake = false;
+}
+function draw() {
+  camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0);
+  if (LEVELS[level].ao) pipeline.render(); else renderer.render(scene, camera);
+}
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  if (!w || !h) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[level].ratio));
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.fov = w < h ? 74 : 58; camera.updateProjectionMatrix(); wake();
+}
+const ray = new THREE.Raycaster();
+function doorAt(e) {
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
+  return ray.intersectObjects(solids, false)[0]?.object.userData.door;
+}
+const fingers = new Map(); let moved = 0, spread = 0;
+canvas.addEventListener('pointerdown', e => { document.getElementById('hint').hidden = true; fingers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); if (fingers.size === 1) moved = 0; spread = 0; trip = null; canvas.classList.add('drag'); });
+canvas.addEventListener('pointermove', e => {
+  const was = fingers.get(e.pointerId);
+  if (!was) { if (e.pointerType === 'mouse') canvas.classList.toggle('door', doorAt(e) !== undefined); return; }
+  const dx = e.clientX - was[0], dy = e.clientY - was[1]; moved += Math.abs(dx) + Math.abs(dy);
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (fingers.size === 2) {
+    const [a, b] = [...fingers.values()], s = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (spread) walk((s - spread) * 0.008, 0); spread = s;
+  } else { const k = camera.fov * Math.PI / 180 / innerHeight; yaw += dx * k; pitch = Math.max(-1.35, Math.min(1.35, pitch + dy * k)); }
+  wake();
+});
+const lift = e => { if (!fingers.delete(e.pointerId)) return; canvas.classList.remove('drag'); if (e.type === 'pointerup' && moved < 6 && !fingers.size) { const d = doorAt(e); if (d !== undefined) slideDoor(d); } };
+canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
+canvas.addEventListener('wheel', e => { e.preventDefault(); trip = null; walk(-Math.sign(e.deltaY) * Math.min(0.25, Math.abs(e.deltaY) * 0.002), 0); wake(); }, { passive: false });
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!MOVES[k] || e.ctrlKey || e.metaKey || e.altKey || e.target.id === 'level') return; e.preventDefault(); trip = null; keys.add(k); wake(); });
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+addEventListener('resize', resize);
+document.getElementById('level').addEventListener('input', e => setLevel(+e.target.value));
+document.getElementById('slide').addEventListener('click', () => slideDoor(0));
+document.getElementById('views').addEventListener('click', e => { const v = e.target.dataset?.view; if (v) goTo(v); });
+
+let first = matchMedia('(pointer:coarse)').matches ? 2 : 3;
+try { first = Math.min(4, Math.max(1, +localStorage.getItem('bd-level') || first)); } catch {}
+goTo('room', true);
+setLevel(first);
+await pause();
+document.getElementById('wait').classList.add('done');
+window.room = { goTo, setLevel, slideDoor, renderer, state: () => ({ pos: pos.toArray(), yaw, pitch, doors: closetDoors.map(d => d.g.position.x) }) }; // for testing
+}
+</script>
+</body>
+</html>
