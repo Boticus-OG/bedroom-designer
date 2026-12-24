@@ -127,7 +127,7 @@ const NAMES = { window: 'Window', door: 'Door', closet: 'Closet' };
 const WALLS = ['Top', 'Right', 'Bottom', 'Left'];
 const LIMIT = { window: 4, door: 3, closet: 2 };
 const SIZE = { // smallest and largest
-  room: { w: [2.1, 7.5], d: [2.1, 7.5], h: [2.2, 3.6] },
+  room: { w: [7 * FT, 25 * FT], d: [7 * FT, 25 * FT], h: [7 * FT, 12 * FT] },
   window: { w: [0.4, 3.2], h: [0.4, 2.6], sill: [0.1, 2.4] },
   door: { w: [0.6, 1.2], h: [1.8, 2.5] },
   closet: { w: [36 * IN, 16 * FT], h: [1.8, 3.6] },
@@ -164,7 +164,7 @@ function fit(plan) {
 }
 const fullWall = () => { // explains a refusal with the real numbers
   const { wall, L, need, count } = lack, name = WALLS[wall].toLowerCase();
-  return `The ${name} wall is ${show(L)} long. ${count > 1 ? `Its ${count} openings need` : 'That opening needs'} ${show(need)}.`;
+  return `The ${name} wall is too short at ${show(L)}. ${count > 1 ? `Its ${count} openings need` : 'That opening needs'} ${show(need)}.`;
 };
 // The free position on a wall that is closest to the one wanted, or null.
 function nearest(plan, item, wall, want) {
@@ -389,7 +389,7 @@ $('side').addEventListener('change', e => {
     return change(p => { p.items[n].wall = +e.target.value; p.items[n].at = a; });
   }
   const small = k === 'trim', style = small ? showSmall : show, old = (group === 'room' ? plan : i)[k];
-  const v = read(e.target.value, small ? SIZE.trim[1] : k === 'at' ? 7.5 : SIZE[group === 'room' ? 'room' : i.type][k][1], small);
+  const v = read(e.target.value, small ? SIZE.trim[1] : k === 'at' ? 25 * FT : SIZE[group === 'room' ? 'room' : i.type][k][1], small);
   if (v === null) { note(metric ? 'Type a size such as 4.2 or 420 cm.' : 'Type a size such as 13\' 9" or 165".', true); drawPanel(); return; }
   if (e.target.value === style(old)) return;
   let used;
