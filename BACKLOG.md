@@ -2,10 +2,9 @@
 
 Planned next, in order:
 
-1. Floor surfaces, and wall and ceiling colors
-2. Furniture
-3. Final photoreal render
-4. Saving, sharing and public launch
+1. Furniture
+2. Final photoreal render
+3. Saving, sharing and public launch
 
 For later:
 
@@ -13,4 +12,5 @@ For later:
 - Hinged-door closets
 - Stand-alone closets
 - Wall mirrors
+- Color choice for doors, moldings and baseboards
 - Compass direction, so that the sun comes from the right side of the room

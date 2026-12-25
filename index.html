@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bedroom designer sample room</title>
-<meta name="claude:search" content="A 3D bedroom planner that runs in the browser. Drag walls, windows, doors and mirrored closets on a floor plan, or type exact sizes in feet or meters, and the realistic 3D room beside it follows. Walk around, slide the closet doors and set the level of realism. Also known as a room planner, floor plan editor or interior design viewer.">
+<meta name="claude:search" content="A 3D bedroom planner that runs in the browser. Drag walls, windows, doors and mirrored closets on a floor plan, or type exact sizes in feet or meters, and the realistic 3D room beside it follows. Walk around, slide the closet doors, choose wood, carpet or tile floors, paint the walls and ceiling, and set the level of realism. Also known as a room planner, floor plan editor or interior design viewer.">
 <style>
 :root{color-scheme:light dark;--panel:light-dark(#fbfcfb,#1a2122);--float:light-dark(#fffffff0,#1d2425ee);--ink:light-dark(#1c2627,#eef3f2);--soft:light-dark(#526061,#a9b8b7);--line:light-dark(#d0dad8,#3b4748);--accent:light-dark(#1f6f6b,#7fd1c8);--onaccent:light-dark(#fff,#10201f);--floor:light-dark(#efe3d2,#3a3229);--glass:light-dark(#5aa3c4,#8fd0ea);--warn:light-dark(#9a3412,#ffb59a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -28,6 +28,22 @@ section{margin-top:18px}
 .f{display:block;font-size:14px;color:var(--soft)}
 .f input,.f select{display:block;width:100%;min-height:44px;margin-top:3px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:16px system-ui,sans-serif}
 .f select option{background:var(--panel)}
+#tabs{display:flex;gap:4px;margin-top:14px;border-bottom:1px solid var(--line)}
+#tabs button{border:0;border-radius:0;border-bottom:3px solid transparent;color:var(--soft)}
+#tabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-color:var(--accent)}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.pick button{padding:0 12px}
+.pick button[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+.dots{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:6px}
+.dots button{width:44px;padding:0;border-radius:8px}
+.dots button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:1px}
+.tones{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.tones button{height:auto;padding:0 0 4px;overflow:hidden;font-size:13px;white-space:normal;line-height:1.2}
+.tones i{display:block;height:36px;margin-bottom:4px}
+.tones button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent);font-weight:600}
+.own{display:flex;gap:8px;align-items:end;margin-top:10px}
+.own input[type=color]{display:block;width:64px;height:44px;margin-top:3px;padding:3px;border:1px solid var(--line);border-radius:8px;background:transparent;cursor:pointer}
+.own .f:last-child{flex:1}
 #note{min-height:20px;margin:8px 0 0;font-size:14px;color:var(--soft)}#note.warn{color:var(--warn)}
 label[for=level]{display:flex;justify-content:space-between;font-weight:600}
 label[for=level] output{font-weight:400;color:var(--soft)}
@@ -73,8 +89,13 @@ button.main{background:var(--accent);border-color:var(--accent);color:var(--onac
       <button id="redo" disabled>Redo</button>
     </div>
   </div>
+  <div id="tabs" role="tablist">
+    <button role="tab" id="tab-layout" aria-controls="layout">Layout</button>
+    <button role="tab" id="tab-surfaces" aria-controls="surfaces">Surfaces</button>
+  </div>
   <svg id="plan" role="group" aria-label="Floor plan, seen from above"></svg>
   <p id="note" role="status">Drag a wall, window, door or closet.</p>
+  <div id="layout" role="tabpanel" aria-labelledby="tab-layout">
   <section>
     <div class="row top"><h2>Room size</h2><button id="units">Use meters</button></div>
     <div id="roomFields">
@@ -95,6 +116,12 @@ button.main{background:var(--accent);border-color:var(--accent);color:var(--onac
       <button data-add="closet">Closet</button>
     </div>
   </section>
+  </div>
+  <div id="surfaces" role="tabpanel" aria-labelledby="tab-surfaces" hidden>
+    <section><h2>Floor</h2><div class="pick" id="kinds"></div><div id="floorPart"></div></section>
+    <section><h2>Walls</h2><div class="pick" id="targets"></div><div id="wallPart"></div></section>
+    <section><h2>Ceiling</h2><div id="ceilingPart"></div></section>
+  </div>
   <section>
     <label for="level">Realism <output id="levelName" for="level">High</output></label>
     <input type="range" id="level" min="1" max="4" step="1" value="3">
@@ -121,8 +148,38 @@ const SAMPLE = {
     { type: 'closet', wall: 0, at: 14 * IN, w: 96 * IN, h: 86 * IN },
     { type: 'window', wall: 1, at: 32 * IN, w: 62 * IN, h: 52 * IN, sill: 34 * IN, trim: 2 * IN },
     { type: 'door', wall: 2, at: 90 * IN, w: 32 * IN, h: 80 * IN, hinge: 'left', trim: 2 * IN }
-  ]
+  ],
+  look: {
+    walls: ['#b7c6c4', '#b7c6c4', '#b7c6c4', '#b7c6c4'], ceiling: '#f3f2ee',
+    floor: { kind: 'wood', tone: 'natural', pattern: 'straight', turn: false, carpet: '#b9b2a6', tile: '#d9d5cc' }
+  }
 };
+/* ---------- Surfaces to choose from ---------- */
+const KINDS = { wood: 'Wood', carpet: 'Carpet', tile: 'Tile' };
+const PATTERNS = { straight: 'Straight boards', herringbone: 'Herringbone' };
+const TONES = { // rgb: color of a light board. vary: difference between boards. grain: strength of the lines
+  pale: { name: 'Pale oak', rgb: [226, 201, 168], vary: 0.14, grain: 0.7 },
+  natural: { name: 'Natural oak', rgb: [212, 176, 137], vary: 0.26, grain: 1 },
+  walnut: { name: 'Walnut', rgb: [142, 101, 72], vary: 0.34, grain: 1.5 },
+  gray: { name: 'Gray oak', rgb: [184, 176, 166], vary: 0.2, grain: 1.1 },
+  white: { name: 'White washed', rgb: [238, 233, 224], vary: 0.07, grain: 0.5 }
+};
+const PAINTS = {
+  wall: [['Soft white', '#f1efe8'], ['Warm beige', '#dccfba'], ['Light gray', '#cfd1d0'], ['Sage mist', '#b7c6c4'], ['Sage green', '#93a68b'], ['Sky blue', '#a9c6dc'], ['Denim', '#4f6d8f'], ['Navy', '#26364f'], ['Lilac', '#c4b7d6'], ['Blush', '#e6c3be'], ['Coral', '#dd8468'], ['Sunny yellow', '#efd27c'], ['Forest', '#33503f'], ['Charcoal', '#43474b']],
+  ceiling: [['White', '#f3f2ee'], ['Cream', '#f1e8d6'], ['Pale gray', '#dcdedd'], ['Pale blue', '#d5e3ec'], ['Blush', '#f0dcd8'], ['Navy', '#26364f'], ['Charcoal', '#43474b']],
+  carpet: [['Oatmeal', '#b9b2a6'], ['Cream', '#ddd3c0'], ['Silver', '#a9abad'], ['Charcoal', '#4b4d50'], ['Denim', '#50688a'], ['Forest', '#48614e'], ['Plum', '#6d4d6b'], ['Rust', '#a35a3c']],
+  tile: [['Stone', '#d9d5cc'], ['White', '#efeeea'], ['Sand', '#cdb999'], ['Gray', '#9a9c9b'], ['Slate', '#565c61'], ['Terracotta', '#b46f4c']]
+};
+const hexColor = v => /^#[0-9a-f]{6}$/i.test(v);
+// Fills in anything missing or wrong, as in rooms saved before surfaces existed
+function goodLook(l) {
+  const d = SAMPLE.look, f = l?.floor || {}, has = (o, k) => Object.hasOwn(o, k);
+  return {
+    walls: d.walls.map((c, k) => hexColor(l?.walls?.[k]) ? l.walls[k] : c), ceiling: hexColor(l?.ceiling) ? l.ceiling : d.ceiling,
+    floor: { kind: has(KINDS, f.kind) ? f.kind : 'wood', tone: has(TONES, f.tone) ? f.tone : 'natural', pattern: has(PATTERNS, f.pattern) ? f.pattern : 'straight',
+      turn: !!f.turn, carpet: hexColor(f.carpet) ? f.carpet : d.floor.carpet, tile: hexColor(f.tile) ? f.tile : d.floor.tile }
+  };
+}
 const NAMES = { window: 'Window', door: 'Door', closet: 'Closet' };
 const WALLS = ['Top', 'Right', 'Bottom', 'Left'];
 const LIMIT = { window: 4, door: 3, closet: 2 };
@@ -143,7 +200,7 @@ const copy = o => JSON.parse(JSON.stringify(o));
 
 // Makes a plan valid. Returns null when the items do not fit.
 function fit(plan) {
-  const p = copy(plan);
+  const p = copy(plan); p.look = goodLook(p.look);
   for (const k of ['w', 'd', 'h']) p[k] = clamp(p[k], ...SIZE.room[k]);
   for (const i of p.items) {
     const s = SIZE[i.type], top = p.h - above(i.type);
@@ -229,6 +286,7 @@ try {
   plan = good && fit(saved) || plan; // plans saved before molding could be set get 2 inches
 } catch {}
 let onPlan = () => {};      // the 3D room listens here
+let tab = 'layout', brush = -1; // brush: the wall being painted, or -1 for all four
 function note(text, warn) { $('note').textContent = text; $('note').classList.toggle('warn', !!warn); }
 function save() { try { localStorage.setItem('bd-plan', JSON.stringify(plan)); } catch {} }
 // Records a finished change. "before" is the plan as it was.
@@ -260,6 +318,7 @@ function frame2(p, wall) {
     { o: [-X, -Z], u: [1, 0], n: [0, 1] }, { o: [X, -Z], u: [0, 1], n: [-1, 0] },
     { o: [X, Z], u: [-1, 0], n: [0, -1] }, { o: [-X, Z], u: [0, -1], n: [1, 0] }][wall];
 }
+const floorTint = f => f.kind === 'wood' ? `rgb(${TONES[f.tone].rgb.map(v => Math.round(v * 0.88))})` : f[f.kind];
 let box = null, drag = null, eye = null;
 function drawPlan() {
   const p = plan, M = 1.15;
@@ -276,12 +335,16 @@ function drawPlan() {
     const c = strong ? 'var(--accent)' : 'var(--soft)';
     return `<g pointer-events="none"><path d="M${x1} ${y1}L${x2} ${y2}${e}" stroke="${c}" stroke-width="${px}" fill="none"/><g transform="translate(${cx} ${cy}) rotate(${turn})"><rect x="${-wide / 2}" y="${-9 * px}" width="${wide}" height="${18 * px}" rx="${4 * px}" fill="var(--panel)"/><text text-anchor="middle" y="${4.6 * px}" font-size="${13 * px}" font-weight="${strong ? 600 : 400}" fill="${c}">${label}</text></g></g>`;
   };
-  let s = `<rect x="${-X - T}" y="${-Z - T}" width="${p.w + 2 * T}" height="${p.d + 2 * T}" fill="var(--ink)"/><rect x="${-X}" y="${-Z}" width="${p.w}" height="${p.d}" fill="var(--floor)"/>`;
+  let s = `<rect x="${-X - T}" y="${-Z - T}" width="${p.w + 2 * T}" height="${p.d + 2 * T}" fill="var(--ink)"/><rect x="${-X}" y="${-Z}" width="${p.w}" height="${p.d}" fill="${floorTint(p.look.floor)}"/>`;
+  if (tab === 'surfaces') for (let wall = 0; wall < 4; wall++) { // paint colors along the walls
+    const L = wallLength(p, wall), on = brush === wall || brush === -1;
+    s += `<polygon points="${pts(wall, [[0, 0], [L, 0], [L - 0.2, 0.2], [0.2, 0.2]])}" fill="${p.look.walls[wall]}" stroke="${on ? 'var(--accent)' : 'var(--ink)'}" stroke-width="${(on ? 3 : 1) * px}"/>`;
+  }
   if (eye) s += `<path id="eye" pointer-events="none" fill="var(--accent)" fill-opacity=".28"/>`;
   // Grips for dragging the walls
   for (let wall = 0; wall < 4; wall++) {
     const L = wallLength(p, wall);
-    s += `<polygon class="grip" data-wall="${wall}" points="${pts(wall, [[0, 0.1], [L, 0.1], [L, -0.24], [0, -0.24]])}" fill="transparent"/>`;
+    s += `<polygon class="grip" data-wall="${wall}" ${tab === 'surfaces' ? 'style="cursor:pointer"' : ''} points="${pts(wall, [[0, tab === 'surfaces' ? 0.35 : 0.1], [L, tab === 'surfaces' ? 0.35 : 0.1], [L, -0.24], [0, -0.24]])}" fill="transparent"/>`;
   }
   p.items.forEach((i, k) => {
     const a = i.at, b = i.at + i.w, on = k === picked, c = on ? 'var(--accent)' : 'var(--ink)', w = 1.6 * px;
@@ -324,6 +387,10 @@ const along = (p, wall, [x, z]) => { const f = frame2(p, wall); return [(x - f.o
 svg.addEventListener('pointerdown', e => {
   if (drag || e.button) return;
   const item = e.target.closest('.item'), grip = e.target.closest('.grip'), p = where(e);
+  if (tab === 'surfaces') { // a click picks the wall to paint
+    const wall = item ? plan.items[item.dataset.i].wall : grip ? +grip.dataset.wall : -1;
+    brush = wall; drawPanel(); return;
+  }
   if (!item && !grip) { picked = -1; drawPanel(); return; }
   e.preventDefault(); svg.setPointerCapture(e.pointerId);
   if (item) { picked = +item.dataset.i; const i = plan.items[picked]; drag = { id: e.pointerId, before: plan, item: picked, hold: along(plan, i.wall, p)[0] - i.at }; }
@@ -357,7 +424,7 @@ const drop = e => { if (!drag || e.pointerId !== drag.id) return; const b = drag
 svg.addEventListener('pointerup', drop); svg.addEventListener('pointercancel', drop);
 svg.addEventListener('focusin', e => { const g = e.target.closest('.item'); if (g && !drag && +g.dataset.i !== picked) { picked = +g.dataset.i; drawPanel(); } });
 svg.addEventListener('keydown', e => {
-  const g = e.target.closest('.item'); if (!g) return;
+  const g = e.target.closest('.item'); if (!g || tab === 'surfaces') return;
   const k = +g.dataset.i, i = plan.items[k], f = frame2(plan, i.wall), d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeItem(); return; }
   if (!d) return;
@@ -389,9 +456,71 @@ function drawFields() {
   $('undo').disabled = !past.length; $('redo').disabled = !future.length;
   $('units').textContent = metric ? 'Use feet and inches' : 'Use meters';
 }
-function drawPanel() { drawPlan(); drawFields(); }
+/* ---------- Surfaces tab ---------- */
+// One color choice: swatches, a color picker and a color code
+function colorPart(id, list, now) {
+  const el = $(id);
+  if (el.dataset.list !== list) {
+    el.dataset.list = list;
+    el.innerHTML = `<div class="dots">${PAINTS[list].map(([n, c]) => `<button data-color="${c}" title="${n}" aria-label="${n}" style="background:${c}"></button>`).join('')}</div>
+      <div class="own"><label class="f">Any color<input type="color" id="${id}-any"></label><label class="f">Color code<input id="${id}-code" autocomplete="off" spellcheck="false" maxlength="7"></label></div>`;
+  }
+  for (const d of el.querySelectorAll('[data-color]')) d.setAttribute('aria-pressed', d.dataset.color === now);
+  $(id + '-any').value = now || '#ffffff'; $(id + '-code').value = now || ''; $(id + '-code').placeholder = now ? '' : 'Mixed';
+}
+const pressed = (list, now, name) => (Array.isArray(list) ? list : Object.entries(list)).map(([k, t]) => `<button data-${name}="${k}" aria-pressed="${String(k) === String(now)}">${t}</button>`).join('');
+function drawSurfaces() {
+  for (const t of ['layout', 'surfaces']) { $(t).hidden = tab !== t; $('tab-' + t).setAttribute('aria-selected', tab === t); }
+  if (tab !== 'surfaces') return;
+  const focus = document.activeElement?.closest?.('#surfaces button'), key = focus && Object.entries(focus.dataset)[0], part = focus?.closest('[id]')?.id;
+  const { walls, ceiling, floor: f } = plan.look;
+  $('kinds').innerHTML = pressed(KINDS, f.kind, 'kind');
+  if (f.kind === 'wood') {
+    delete $('floorPart').dataset.list;
+    $('floorPart').innerHTML = `<div class="tones">${Object.entries(TONES).map(([k, t]) => `<button data-tone="${k}" aria-pressed="${k === f.tone}"><i style="background:linear-gradient(90deg,${[0.95, 0.8, 0.9, 0.74].map((v, n) => { const c = `rgb(${t.rgb.map(q => Math.round(q * v))})`; return `${c} ${n * 25}% ${n * 25 + 24}%`; }).join()})"></i>${t.name}</button>`).join('')}</div>
+      <div class="pick" style="margin:0">${pressed(PATTERNS, f.pattern, 'pattern')}<button data-turn="1">Turn ${f.pattern === 'straight' ? 'boards' : 'pattern'}</button></div>`;
+  } else colorPart('floorPart', f.kind, f[f.kind]);
+  $('targets').innerHTML = pressed([[-1, 'All'], ...WALLS.map((w, k) => [k, w])], brush, 'wall');
+  const same = walls.every(c => c === walls[0]);
+  colorPart('wallPart', 'wall', brush >= 0 ? walls[brush] : same ? walls[0] : '');
+  colorPart('ceilingPart', 'ceiling', ceiling);
+  if (key && !focus.isConnected) document.querySelector(`#${part} [data-${key[0]}="${key[1]}"]`)?.focus({ preventScroll: true });
+}
+// Puts a color on whatever the part controls
+function paint(p, id, c) {
+  if (id === 'ceilingPart') p.look.ceiling = c;
+  else if (id === 'floorPart') p.look.floor[p.look.floor.kind] = c;
+  else p.look.walls = p.look.walls.map((old, k) => brush < 0 || brush === k ? c : old);
+}
+$('tabs').addEventListener('click', e => { if (!e.target.id.startsWith('tab-')) return; tab = e.target.id.slice(4); picked = -1; note(tab === 'layout' ? 'Drag a wall, window, door or closet.' : 'Click a wall on the plan to paint only that one.'); drawPanel(); });
+$('tabs').addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.stopPropagation(); e.preventDefault(); const t = $(tab === 'layout' ? 'tab-surfaces' : 'tab-layout'); t.click(); t.focus(); } });
+$('surfaces').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.wall !== undefined) { brush = +d.wall; drawPanel(); return; }
+  change(p => {
+    const f = p.look.floor;
+    if (d.kind) f.kind = d.kind; if (d.tone) f.tone = d.tone; if (d.pattern) f.pattern = d.pattern; if (d.turn) f.turn = !f.turn;
+    if (d.color) paint(p, b.closest('[id]').id, d.color);
+  });
+});
+let mixing = null; // the plan as it was before the color picker opened
+$('surfaces').addEventListener('input', e => {
+  if (e.target.type !== 'color') return;
+  mixing ??= plan; plan = copy(plan); paint(plan, e.target.id.split('-')[0], e.target.value); drawPlan(); onPlan(false);
+});
+$('surfaces').addEventListener('change', e => {
+  const id = e.target.id.split('-')[0];
+  if (e.target.type === 'color') {
+    const before = mixing || plan; mixing = null; plan = copy(plan); paint(plan, id, e.target.value); commit(before);
+  } else {
+    let c = e.target.value.trim().toLowerCase().replace(/^#?/, '#'); if (/^#[0-9a-f]{3}$/.test(c)) c = '#' + [...c.slice(1)].map(x => x + x).join('');
+    if (!hexColor(c)) { note('A color code has six letters or digits, such as #93a68b.', true); drawPanel(); return; }
+    change(p => paint(p, id, c));
+  }
+});
+function drawPanel() { drawPlan(); drawFields(); drawSurfaces(); }
 function removeItem() { const i = plan.items[picked]; if (!i || $('remove').disabled) return; const k = picked; picked = -1; change(p => p.items.splice(k, 1)); }
-$('side').addEventListener('change', e => {
+$('layout').addEventListener('change', e => {
   const id = e.target.id, [group, k] = id.split('-');
   if (group !== 'room' && group !== 'it') return;
   const n = picked, i = plan.items[n];
@@ -498,12 +627,13 @@ function bounceLight({ w, d, h, holes, sunDir, SUN, SKY, colors, GRID, RAYS, ROU
     let s = 0; for (let k = 0; k < 16; k++) s += sunAt(...spot(f, (i + (k % 4 + 0.5) / 4) / GRID, (j + ((k >> 2) + 0.5) / 4) / GRID), f.n) / 16;
     for (let k = 0; k < 3; k++) f.direct[(j * GRID + i) * 3 + k] = s * SUN[k];
   }
-  const out = [0, 0, 0];
+  const out = [0, 0, 0]; let soft = 0; // soft: average light on the walls, without direct sun
   for (let round = 0; round < ROUNDS; round++) { // round 0 looks only at the sky, which counts as direct light
     for (const f of F) for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
       const [x, y, z] = spot(f, (i + 0.5) / GRID, (j + 0.5) / GRID), q = (j * GRID + i) * 3, { u, v, n } = f;
       out[0] = out[1] = out[2] = 0;
       for (const e of dirs) look(x, y, z, u[0] * e[0] + v[0] * e[1] + n[0] * e[2], u[1] * e[0] + v[1] * e[1] + n[1] * e[2], u[2] * e[0] + v[2] * e[1] + n[2] * e[2], out, round === 0);
+      if (F.indexOf(f) < 4 && (round === 0 || round === ROUNDS - 1)) soft += (out[0] + out[1] + out[2]) / 3 * Math.PI / RAYS / (4 * GRID * GRID);
       for (let k = 0; k < 3; k++) { const s = out[k] * Math.PI / RAYS; if (round) f.bounce[q + k] = s; else f.direct[q + k] += s; }
     }
     for (const f of F) for (let q = 0; q < C; q++) f.glow[q] = (f.direct[q] + f.bounce[q]) * f.c[q % 3] / Math.PI;
@@ -525,7 +655,7 @@ function bounceLight({ w, d, h, holes, sunDir, SUN, SKY, colors, GRID, RAYS, ROU
     const B = [0.282095, 0.488603 * y, 0.488603 * z, 0.488603 * x, 1.092548 * x * y, 1.092548 * y * z, 0.315392 * (3 * z * z - 1), 1.092548 * x * z, 0.546274 * (x * x - y * y)];
     for (let k = 0; k < 9; k++) for (let c = 0; c < 3; c++) probe[k][c] += out[c] * B[k] * 4 * Math.PI / N;
   }
-  return { maps, probe };
+  return { maps, probe, soft };
 }
 
 /* ============================================================
@@ -543,10 +673,9 @@ const pause = () => new Promise(r => setTimeout(r, 20));
 const still = matchMedia('(prefers-reduced-motion:reduce)');
 
 /* ---------- Light and paint ---------- */
-const SUN = [30, 27.2, 23];                         // sunlight strength, red green blue
-const SKY = [4.6, 5.3, 6.2];                        // brightness of the sky through a window
-const PAINT = { wall: '#b7c6c4', ceiling: '#f3f2ee', trim: '#f4f3ef' };
-const OAK = [0.40, 0.27, 0.165];                    // average floor color, linear
+const SUN = [21, 19.6, 17.6];                         // sunlight strength, red green blue
+const SKY = [5.2, 5.5, 5.8];                        // brightness of the sky through a window
+const PAINT = { trim: '#f4f3ef' };
 const lin = hex => new THREE.Color(hex).toArray();
 const sunDir = V(1, 1, 0);                          // points at the sun; set for each plan
 
@@ -555,8 +684,8 @@ const canvas = $('view'), stage = $('stage');
 // WebGL works in every current browser. Remove forceWebGL to use WebGPU, once that has been tested.
 const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: true });
 await renderer.init();
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.8;
+renderer.toneMapping = THREE.NeutralToneMapping; // keeps colors close to their swatches
+renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 THREE.RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());
@@ -566,7 +695,7 @@ const camera = new THREE.PerspectiveCamera(58, 1, 0.03, 60);
 camera.rotation.order = 'YXZ';
 
 /* ---------- Lamps ---------- */
-const sun = new THREE.DirectionalLight(new THREE.Color(SUN[0] / 30, SUN[1] / 30, SUN[2] / 30), 30);
+const sun = new THREE.DirectionalLight(new THREE.Color(1, SUN[1] / SUN[0], SUN[2] / SUN[0]), SUN[0]);
 sun.castShadow = true; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012;
 const probe = new THREE.LightProbe();
 scene.add(sun, sun.target, probe);
@@ -574,7 +703,7 @@ const skyLights = []; // one for each window
 const lit = [];       // every lit material, and which lamps reach it
 
 /* ---------- Surface textures ---------- */
-waitText.textContent = 'Laying the oak floor…';
+waitText.textContent = 'Laying the floor…';
 await pause();
 let seed = 7;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -599,34 +728,90 @@ function pixels(w, h, paint, color) {
   t.needsUpdate = true;
   return t;
 }
-// The floor picture covers 4.2 by 3.6 metres. Boards carry on across its edges, so it can repeat in a bigger room.
-const FLOOR = { w: 4.2, d: 3.6 }, FW = 2048, FH = 1756, BOARD = 0.14;
-const rows = Array.from({ length: 30 }, () => {
-  const a = rnd() * 1.1, b = a + 0.9 + rnd() * 0.5, c = b + 0.9 + rnd() * 0.3;
-  return [a, b, c].map(at => ({ at, tone: rnd(), shift: rnd() * 200, warm: rnd() }));
-});
-const boards = new Float32Array(FW * FH * 3);
-for (let y = 0, q = 0; y < FH; y++) for (let x = 0; x < FW; x++, q += 3) {
-  const mx = (x + 0.5) / FW * FLOOR.w, r = Math.min(29, mx / BOARD | 0), row = rows[r];
-  let my = (y + 0.5) / FH * FLOOR.d; if (my < row[0].at) my += FLOOR.d;
-  const k = my >= row[2].at ? 2 : my >= row[1].at ? 1 : 0, b = row[k], ax = mx - r * BOARD;
-  const end = Math.min(my - b.at, (k < 2 ? row[k + 1].at : row[0].at + FLOOR.d) - my);
-  const gap = Math.min(ax, BOARD - ax, end);
-  const wob = noise(my * 1.7 + b.shift, ax * 9 + b.shift) * 1.4 + noise(my * 5 + b.shift, ax * 22) * 0.35;
-  const ring = 0.5 + 0.5 * Math.sin((ax * 62 + wob * 7 + b.shift) * 1.6);
-  const pore = noise(my * 26 + b.shift, ax * 900 + b.shift * 3), fine = noise(my * 7 + b.shift, ax * 330);
-  boards[q] = 0.70 + b.tone * 0.26 + (ring - 0.5) * 0.07 + (fine - 0.5) * 0.16 - (pore > 0.74 ? (pore - 0.74) * 0.9 : 0);
-  boards[q + 1] = gap; boards[q + 2] = b.warm;
+/* ---------- Floors ----------
+   Each floor is a picture that repeats without a visible edge. It is painted the
+   first time it is chosen. color: the look. data: height, roughness and grout. */
+const fold = (v, n) => ((v % n) + n) % n;
+function noiseLoop(x, y, n) { // like noise, but repeats after n steps
+  const i = Math.floor(x), j = Math.floor(y); let a = x - i, b = y - j;
+  a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
+  const g = (p, q) => T[(fold(q, n) * 257 + fold(p, n) * 31 + n * 7) & 65535];
+  return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b;
 }
-const edge = g => Math.min(1, g / 0.0022);
-const floorColor = pixels(FW, FH, (x, y, o) => {
-  const q = (y * FW + x) * 3, s = boards[q] * (0.32 + 0.68 * edge(boards[q + 1])), w = boards[q + 2];
-  o[0] = 212 * s; o[1] = (173 + w * 7) * s; o[2] = (131 + w * 12) * s;
-}, true);
-const floorData = pixels(FW, FH, (x, y, o) => {
-  const q = (y * FW + x) * 3;
-  o[0] = 255 * edge(boards[q + 1]) * (0.86 + 0.14 * boards[q]); o[1] = 255 * (0.54 - 0.24 * boards[q]); o[2] = 0;
-});
+function woodFloor(tone, pattern) {
+  const W = 2048, H = 1756, { rgb, vary, grain } = TONES[tone], v = new Float32Array(W * H * 3), hit = { ax: 0, my: 0, gap: 0, tone: 0, shift: 0, warm: 0 };
+  let w, d, at;
+  seed = 7; for (let i = 0; i < 90; i++) rnd();
+  if (pattern === 'straight') {
+    w = 4.2; d = 3.6; const board = 0.14;
+    const rows = Array.from({ length: 30 }, () => { const a = rnd() * 1.1, b = a + 0.9 + rnd() * 0.5, c = b + 0.9 + rnd() * 0.3; return [a, b, c].map(at => ({ at, tone: rnd(), shift: rnd() * 200, warm: rnd() })); });
+    at = (mx, my) => {
+      const r = Math.min(29, mx / board | 0), row = rows[r]; if (my < row[0].at) my += d;
+      const k = my >= row[2].at ? 2 : my >= row[1].at ? 1 : 0, b = row[k];
+      hit.ax = mx - r * board; hit.my = my; hit.gap = Math.min(hit.ax, board - hit.ax, my - b.at, (k < 2 ? row[k + 1].at : row[0].at + d) - my);
+      hit.tone = b.tone; hit.shift = b.shift; hit.warm = b.warm;
+    };
+  } else { // boards five times as long as they are wide, laid in a zigzag and turned by 45 degrees
+    const s = 0.1, n = 5, r2 = Math.SQRT2; w = 30 * s * r2; d = 5 * n * s * r2;
+    const luck = Array.from({ length: 60 * 50 * 2 }, () => [rnd(), rnd() * 200, rnd()]);
+    at = (mx, my) => {
+      const x = (mx - my) / r2 / s + 500, y = (mx + my) / r2 / s + 500, i = Math.floor(x), j = Math.floor(y), k = fold(i - j, 2 * n), flat = k < n;
+      const along = flat ? k + x - i : 2 * n - 1 - k + y - j, across = flat ? y - j : x - i;
+      const i0 = flat ? i - k : i, j0 = flat ? j : j - (2 * n - 1 - k), b = luck[(fold(i0 + j0, 60) * 50 + fold(i0 - j0, 50)) * 2 + (flat ? 0 : 1)];
+      hit.ax = across * s; hit.my = along * s; hit.gap = Math.min(along, n - along, across, 1 - across) * s; hit.tone = b[0]; hit.shift = b[1]; hit.warm = b[2];
+    };
+  }
+  for (let y = 0, q = 0; y < H; y++) for (let x = 0; x < W; x++, q += 3) {
+    at((x + 0.5) / W * w, (y + 0.5) / H * d);
+    const { ax, my, shift: o } = hit;
+    const wob = noise(my * 1.7 + o, ax * 9 + o) * 1.4 + noise(my * 5 + o, ax * 22) * 0.35;
+    const ring = 0.5 + 0.5 * Math.sin((ax * 62 + wob * 7 + o) * 1.6);
+    const pore = noise(my * 26 + o, ax * 900 + o * 3), fine = noise(my * 7 + o, ax * 330);
+    v[q] = 0.96 - vary + hit.tone * vary + grain * ((ring - 0.5) * 0.07 + (fine - 0.5) * 0.16 - (pore > 0.74 ? (pore - 0.74) * 0.9 : 0));
+    v[q + 1] = Math.min(1, hit.gap / 0.0022); v[q + 2] = hit.warm - 0.5;
+  }
+  return { w, d, bump: 0.9,
+    color: pixels(W, H, (x, y, o) => { const q = (y * W + x) * 3, s = v[q] * (0.32 + 0.68 * v[q + 1]), c = v[q + 2]; o[0] = rgb[0] * s; o[1] = (rgb[1] + c * 7) * s; o[2] = (rgb[2] + c * 12) * s; }, true),
+    data: pixels(W, H, (x, y, o) => { const q = (y * W + x) * 3; o[0] = 255 * v[q + 1] * (0.86 + 0.14 * v[q]); o[1] = 255 * (0.54 - 0.24 * v[q]); o[2] = 0; }) };
+}
+function carpetFloor() { // short cut pile: thousands of small tufts, with faint soft patches
+  const N = 1024, h = new Float32Array(N * N);
+  for (let y = 0, q = 0; y < N; y++) for (let x = 0; x < N; x++, q++) {
+    const bend = noiseLoop(x / 16, y / 16, 64) * 3, tuft = noiseLoop(x / 5.12 + bend, y / 5.12 + bend, 200), fluff = noiseLoop(x / 2, y / 2, 512);
+    h[q] = 0.62 * tuft + 0.38 * fluff;
+  }
+  return { w: 0.9, d: 0.9, bump: 1.3,
+    color: pixels(N, N, (x, y, o) => { const soft = noiseLoop(x / 128, y / 128, 8) * 0.6 + noiseLoop(x / 32, y / 32, 32) * 0.4; o[0] = o[1] = o[2] = 255 * clamp(0.6 + 0.42 * h[y * N + x] + (soft - 0.5) * 0.06, 0, 1); }, true),
+    data: pixels(N, N, (x, y, o) => { o[0] = 255 * h[y * N + x]; o[1] = 250; o[2] = 0; }) };
+}
+function tileFloor() { // 24 inch porcelain tiles with faint veins and narrow grout lines
+  const N = 2048, n = 4, size = 24 * IN, w = n * size, tones = Array.from({ length: n * n }, () => [rnd(), rnd() * 200]);
+  const cell = (x, y) => {
+    const mx = (x + 0.5) / N * n, my = (y + 0.5) / N * n, i = mx | 0, j = my | 0, gap = Math.min(mx - i, i + 1 - mx, my - j, j + 1 - my) * size;
+    return [mx - i, my - j, tones[j * n + i], gap];
+  };
+  return { w, d: w, bump: 0.7,
+    color: pixels(N, N, (x, y, o) => {
+      const [a, b, [t, s]] = cell(x, y), bend = noise(a * 3 + s, b * 3 + s) * 2.2, cloud = noise(a * 4 + bend + s, b * 4 + s) * 0.6 + noise(a * 13 + bend * 2 + s, b * 13 + s) * 0.4;
+      const vein = Math.max(0, 1 - Math.abs(noise(a * 2.5 + bend + s, b * 2.5 - bend + s) - 0.5) * 26);
+      o[0] = o[1] = o[2] = 255 * (0.9 + (t - 0.5) * 0.035 + (cloud - 0.5) * 0.1 - vein * 0.045);
+    }, true),
+    data: pixels(N, N, (x, y, o) => { const [a, b, [, s], gap] = cell(x, y), g = clamp((0.0026 - gap) / 0.0012, 0, 1); o[0] = 255 * clamp((gap - 0.0016) / 0.0022, 0, 1); o[1] = 255 * (g ? 0.32 + 0.6 * g : 0.28 + 0.08 * noise(a * 30 + s, b * 30)); o[2] = 255 * g; }) };
+}
+const floors = new Map();
+function floorOf(f) {
+  const key = f.kind === 'wood' ? f.tone + f.pattern : f.kind; let t = floors.get(key);
+  if (t) floors.delete(key); // put back below, so that the newest is always last
+  else {
+    t = f.kind === 'wood' ? woodFloor(f.tone, f.pattern) : f.kind === 'carpet' ? carpetFloor() : tileFloor();
+    const d = t.color.image.data, s = [0, 0, 0], c = new THREE.Color(); let n = 0; // average color, linear
+    for (let q = 0; q < d.length; q += 4 * 997, n++) { c.setRGB(d[q] / 255, d[q + 1] / 255, d[q + 2] / 255, THREE.SRGBColorSpace); s[0] += c.r; s[1] += c.g; s[2] += c.b; }
+    t.average = s.map(v => v / n);
+  }
+  floors.set(key, t);
+  if (floors.size > 3) { const [old, o] = floors.entries().next().value; o.color.dispose(); o.data.dispose(); floors.delete(old); }
+  return t;
+}
 const roller = pixels(256, 256, (x, y, o) => {
   const n = (s, k) => { // the same value on opposite edges, so the pattern repeats cleanly
     const a = x / 256, b = y / 256, f = (p, r) => noise(p * k + s, r * k + s);
@@ -640,7 +825,7 @@ const detail = uniform(1);  // 0 gives flat colors, 1 gives full surface detail
 const half = uniform(new THREE.Vector2(2, 2));
 const mat = (o, kind = 'thing') => { const m = new THREE.MeshStandardNodeMaterial(o); lit.push([m, kind]); return m; };
 const trimMat = mat({ color: PAINT.trim, roughness: 0.38 });
-const returnMat = mat({ color: PAINT.wall, roughness: 0.66 });
+const returnMats = [0, 1, 2, 3].map(() => mat({ roughness: 0.66 })); // the painted edge of a closet opening, one for each wall
 const outerMat = mat({ color: PAINT.trim, roughness: 0.6, shadowSide: THREE.FrontSide }); // blocks the sun with its outer face
 const plateMat = mat({ color: '#fbfaf6', roughness: 0.3 });
 const shadeMat = mat({ color: '#fffdf6', roughness: 0.45 });
@@ -651,23 +836,45 @@ const nook = mat({ color: '#e6e4de', roughness: 0.8, side: THREE.DoubleSide }, '
   const out = TSL.max(positionWorld.x.abs().sub(half.x), positionWorld.z.abs().sub(half.y));
   nook.colorNode = TSL.color('#e6e4de').mul(mix(float(0.85), float(0.16), TSL.smoothstep(0, CLOSET_DEPTH, out)));
 }
+const floorSize = uniform(new THREE.Vector2(1, 1)), floorTurn = uniform(0), floorBump = uniform(1), floorTone = uniform(new THREE.Color()), floorFlat = uniform(new THREE.Color());
+const floorTex = { color: [], data: [] };
 const GRID = 36;
 const faceMats = Array.from({ length: 6 }, (_, k) => {
   const map = new THREE.DataTexture(new Uint16Array(GRID * GRID * 4), GRID, GRID, THREE.RGBAFormat, THREE.HalfFloatType);
   map.minFilter = map.magFilter = THREE.LinearFilter; map.channel = 1; map.needsUpdate = true;
   const m = mat({ lightMap: map }, 'shell');
   if (k === 4) {
-    const t = texture(floorColor, uv(0)), d = texture(floorData, uv(0));
-    m.colorNode = mix(vec3(...OAK), t.rgb, detail);
-    m.roughnessNode = mix(float(0.45), d.g, detail);
-    m.normalNode = bumpMap(texture(floorData, uv(0)).r, detail.mul(0.9));
+    const now = floorOf(plan.look.floor), at = mix(uv(0), uv(0).yx, floorTurn).div(floorSize);
+    const color = texture(now.color, at), data = texture(now.data, at), height = texture(now.data, at);
+    floorTex.color.push(color); floorTex.data.push(data, height);
+    m.colorNode = mix(floorFlat, mix(color.rgb.mul(floorTone), vec3(0.42, 0.4, 0.37), data.b), detail);
+    m.roughnessNode = mix(float(0.6), data.g, detail);
+    m.normalNode = bumpMap(height.r, detail.mul(floorBump));
   } else {
-    m.color.set(k === 5 ? PAINT.ceiling : PAINT.wall);
     m.roughness = k === 5 ? 0.95 : 0.66;
     m.normalNode = bumpMap(texture(roller, uv(0).mul(2.2)).r, detail.mul(0.35));
   }
   return m;
 });
+
+// Puts the chosen floor and paint on the materials. Returns the colors that light bounces off.
+let painted = '';
+function applyLook() {
+  const { walls, ceiling, floor: f } = plan.look, t = floorOf(f), c = new THREE.Color(f.kind === 'wood' ? '#ffffff' : f[f.kind]);
+  if (f.kind !== 'wood') c.multiplyScalar(1 / Math.max(...t.average)); // so that the floor averages to the color chosen
+  const average = t.average.map((v, k) => v * c.toArray()[k]);
+  if (painted !== JSON.stringify(plan.look)) {
+    painted = JSON.stringify(plan.look);
+    for (const n of floorTex.color) n.value = t.color;
+    for (const n of floorTex.data) n.value = t.data;
+    floorSize.value.set(t.w, t.d); floorTurn.value = f.turn ? 1 : 0; floorBump.value = t.bump; floorTone.value.copy(c); floorFlat.value.setRGB(...average);
+    walls.forEach((v, k) => { faceMats[k].color.set(v); returnMats[k].color.set(v); });
+    faceMats[5].color.set(ceiling);
+  }
+  // Eyes adapt to tinted light. Softening the tint of bounced light keeps paint close to its swatch.
+  const calm = c => { const g = 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2]; return c.map(v => g + (v - g) * 0.45); };
+  return [...walls.map(lin), average, lin(ceiling)].map(calm);
+}
 
 /* ---------- The view outside: sky, far hills, trees and lawn, all around the house ---------- */
 {
@@ -711,7 +918,7 @@ function surface(parent, k, w, h, holes = []) {
   const lines = (max, list) => [...new Set([0, max, ...list])].filter(v => v >= 0 && v <= max).sort((p, q) => p - q);
   const xs = lines(w, holes.flatMap(q => [q.a0, q.a1])), ys = lines(h, holes.flatMap(q => [q.b0, q.b1]));
   const at = [], up = [], index = [], meters = [], unit = [];
-  for (const b of ys) for (const a of xs) { at.push(a, b, 0); up.push(0, 0, 1); unit.push(a / w, b / h); meters.push(...(k === 4 ? [a / FLOOR.w, b / FLOOR.d] : [a, b])); }
+  for (const b of ys) for (const a of xs) { at.push(a, b, 0); up.push(0, 0, 1); unit.push(a / w, b / h); meters.push(a, b); }
   for (let j = 0; j + 1 < ys.length; j++) for (let i = 0; i + 1 < xs.length; i++) {
     const a = (xs[i] + xs[i + 1]) / 2, b = (ys[j] + ys[j + 1]) / 2, n = xs.length, q = j * n + i;
     if (!holes.some(o => a > o.a0 && a < o.a1 && b > o.b0 && b < o.b1)) index.push(q, q + 1, q + n + 1, q, q + n + 1, q + n);
@@ -776,7 +983,7 @@ const mirrorPool = []; // mirrors are kept between changes, as they are slow to 
 const closetDoors = [];
 function buildCloset(g, i, n) {
   const x0 = i.at, x1 = i.at + i.w, h = i.h, zb = -CLOSET_DEPTH, e = 0.001, b = 0.05;
-  lining(g, x0, x1, 0, h, returnMat); // no frame: the painted wall turns the corner into the opening
+  lining(g, x0, x1, 0, h, returnMats[i.wall]); // no frame: the painted wall turns the corner into the opening
   // Inside faces, then thick outer panels that keep the sun out
   block(g, x0 - 0.02, 0, zb, x0 + e, h, -e, nook, 0); block(g, x1 - e, 0, zb, x1 + 0.02, h, -e, nook, 0);
   block(g, x0, 0, zb - e, x1, h, zb + 0.012, nook, 0); block(g, x0, h - e, zb, x1, h + 0.02, -e, nook, 0); block(g, x0, -0.02, zb, x1, e, -e, nook, 0);
@@ -820,7 +1027,7 @@ function build() {
   for (const m of mirrorPool) m?.pane.removeFromParent();
   room.traverse(o => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); });
   scene.remove(room); room = new THREE.Group(); scene.add(room);
-  half.value.set(w / 2, d / 2);
+  half.value.set(w / 2, d / 2); applyLook();
   let closets = 0, lamp = 0;
   const windows = items.filter(i => i.type === 'window');
   for (let wall = 0; wall < 4; wall++) {
@@ -846,7 +1053,7 @@ function build() {
     for (const [k, i] of on.entries()) {
       if (i.type === 'window') {
         buildWindow(g, i, trimOf(i, k));
-        if (!skyLights[lamp]) { skyLights[lamp] = new THREE.RectAreaLight(new THREE.Color(SKY[0] / 6.2, SKY[1] / 6.2, SKY[2] / 6.2), 6.2, 1, 1); scene.add(skyLights[lamp]); }
+        if (!skyLights[lamp]) { skyLights[lamp] = new THREE.RectAreaLight(new THREE.Color(SKY[0] / 6, SKY[1] / 6, SKY[2] / 6), 6, 1, 1); scene.add(skyLights[lamp]); }
         const s = skyLights[lamp++], a = i.at + i.w / 2, px = f.o[0] + f.u[0] * a - f.n[0] * 0.004, pz = f.o[1] + f.u[1] * a - f.n[1] * 0.004;
         s.width = i.w; s.height = i.h; s.position.set(px, i.sill + i.h / 2, pz); s.lookAt(px + f.n[0], s.position.y, pz + f.n[1]);
       } else if (i.type === 'door') buildDoor(g, i, trimOf(i, k), clear);
@@ -915,12 +1122,14 @@ async function relight(fine) {
   working = true;
   while (queued) {
     const { fine } = queued; queued = null;
-    const { w, d, h } = plan, wall = lin(PAINT.wall);
+    const { w, d, h } = plan, colors = applyLook();
     const r = await runBounce({ w, d, h, holes: [0, 1, 2, 3].map(k => holesOf(plan, k)), sunDir: sunDir.toArray(), SUN, SKY, GRID,
-      colors: [wall, wall, wall, wall, OAK, lin(PAINT.ceiling)], RAYS: fine ? 360 : 60, ROUNDS: fine ? 5 : 4 });
+      colors, RAYS: fine ? 360 : 60, ROUNDS: fine ? 5 : 4 });
     r.maps.forEach((m, k) => { const t = faceMats[k].lightMap; for (let i = 0; i < m.length; i++) t.image.data[i] = THREE.DataUtils.toHalfFloat(m[i]); t.needsUpdate = true; });
     r.probe.forEach((c, k) => probe.sh.coefficients[k].set(...c));
     haze.value.setRGB(...r.probe[0].map(c => c * 0.2821));
+    // Like a camera, open up in a dark room and close down in a bright one
+    renderer.toneMappingExposure = clamp(2.2 / r.soft, 0.7, 1.75);
     if (fine && !queued) shine();
     wake();
   }
@@ -1085,7 +1294,7 @@ onPlan = done => { stale = true; wake(); relight(done); };
 relight(true);
 await pause();
 $('wait').classList.add('done');
-window.room = { goTo, setLevel, slideDoor, renderer, state: () => ({ plan, pos: pos.toArray(), yaw, pitch, working, past: past.length, doors: closetDoors.map(d => d.g.position.x) }) }; // for testing
+window.room = { goTo, setLevel, slideDoor, renderer, state: () => ({ plan, pos: pos.toArray(), yaw, pitch, working, exposure: renderer.toneMappingExposure, past: past.length, doors: closetDoors.map(d => d.g.position.x) }) }; // for testing
 }
 </script>
 </body>
