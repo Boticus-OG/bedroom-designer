@@ -2,15 +2,16 @@
 
 Planned next, in order:
 
-1. Furniture
-2. Final photoreal render
-3. Saving, sharing and public launch
+1. Final photoreal render
+2. Saving, sharing and public launch
 
 For later:
 
-- Molding profiles: a choice of shapes for the molding around doors and windows. Today only the width can be set.
+- Molding profiles: a choice of shapes for the molding around doors. Today only the width can be set.
 - Hinged-door closets
 - Stand-alone closets
 - Wall mirrors
 - Color choice for doors, moldings and baseboards
 - Compass direction, so that the sun comes from the right side of the room
+- Opening drawers, doors and the secretary's writing flap
+- Ceiling fan: a choice of light fixtures, moving it, and turning it on
