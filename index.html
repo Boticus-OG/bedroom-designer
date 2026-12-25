@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bedroom designer sample room</title>
-<meta name="claude:search" content="A 3D bedroom planner that runs in the browser. Drag walls, windows, doors and mirrored closets on a floor plan, or type exact sizes in feet or meters, and the realistic 3D room beside it follows. Walk around, slide the closet doors, choose wood, carpet or tile floors, paint the walls and ceiling, add and arrange furniture such as beds and desks, and set the level of realism. Also known as a room planner, floor plan editor or interior design viewer.">
+<meta name="claude:search" content="A 3D bedroom planner that runs in the browser. Drag walls, windows, doors and mirrored closets on a floor plan, or type exact sizes in feet or meters, and the realistic 3D room beside it follows. Walk around, slide the closet doors, choose wood, carpet or tile floors, paint the walls and ceiling, add and arrange furniture such as beds and desks, set the level of realism, and save each room as a named design. Also known as a room planner, floor plan editor or interior design viewer.">
 <style>
 :root{color-scheme:light dark;--panel:light-dark(#fbfcfb,#1a2122);--float:light-dark(#fffffff0,#1d2425ee);--ink:light-dark(#1c2627,#eef3f2);--soft:light-dark(#526061,#a9b8b7);--line:light-dark(#d0dad8,#3b4748);--accent:light-dark(#1f6f6b,#7fd1c8);--onaccent:light-dark(#fff,#10201f);--floor:light-dark(#efe3d2,#3a3229);--glass:light-dark(#5aa3c4,#8fd0ea);--warn:light-dark(#9a3412,#ffb59a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -20,6 +20,18 @@ h2{font-size:16px;margin:0 0 8px}
 section{margin-top:18px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .top{justify-content:space-between}
+.head{flex-wrap:nowrap}.head h1{flex:1}
+#designName{width:100%;min-height:44px;margin-left:-9px;padding:0 8px;border:1px solid transparent;border-radius:8px;background:transparent;color:inherit;font:inherit;text-overflow:ellipsis}
+#designName:hover,#designName:focus{border-color:var(--line)}
+#saved{margin:0;font-size:14px;color:var(--soft)}#saved.warn{color:var(--warn)}
+dialog{width:min(560px,calc(100vw - 24px));max-height:min(760px,calc(100dvh - 24px));padding:0;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink)}
+dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#0008}
+dialog>div{padding:14px 16px}dialog h2{font-size:22px;margin:0}
+#designList{list-style:none;margin:0;padding:0 16px;overflow-y:auto;border-block:1px solid var(--line)}
+#designList li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0}#designList li+li{border-top:1px solid var(--line)}
+.openIt{flex:1 1 240px;display:flex;gap:12px;align-items:center;height:auto;padding:4px;border-color:transparent;text-align:left;white-space:normal}
+.openIt svg{flex:none;width:76px;height:64px}.openIt b,.openIt small{display:block;overflow-wrap:anywhere}.openIt small{font-size:14px;color:var(--soft)}
+#designNote{margin:0;font-size:14px;color:var(--soft)}#designNote:empty,#undelete[hidden]{display:none}
 #plan{display:block;width:100%;height:330px;margin-top:10px;touch-action:none;user-select:none;-webkit-user-select:none}
 #plan .item{cursor:grab}#plan .grip{cursor:move}
 #plan .item:focus{outline:none}#plan .item:focus-visible .halo{stroke:var(--accent);stroke-opacity:1}
@@ -59,7 +71,7 @@ button.main{background:var(--accent);border-color:var(--accent);color:var(--onac
 #wait{position:fixed;inset:0;z-index:5;display:grid;place-content:center;text-align:center;padding:24px;background:#dfe6e4;color:#1c2627;transition:opacity .5s}
 #wait b{font-size:32px;line-height:1.05;margin-bottom:8px}
 #wait.done{opacity:0;pointer-events:none}
-@media(max-width:860px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:46dvh minmax(0,1fr)}#stage{grid-column:1;grid-row:1}#side{grid-row:2;border-right:0;border-top:1px solid var(--line);padding:12px 14px 20px}#hint{display:none}#plan{height:290px}}
+@media(max-width:860px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:46dvh minmax(0,1fr)}#stage{grid-column:1;grid-row:1}#side{grid-row:2;border-right:0;border-top:1px solid var(--line);padding:12px 14px 20px}#hint{display:none}#plan{height:290px}.openIt{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){#wait{transition:none}}
 </style>
 <script type="importmap">
@@ -83,8 +95,12 @@ button.main{background:var(--accent);border-color:var(--accent);color:var(--onac
   </div>
 </main>
 <div id="side">
+  <div class="row top head">
+    <h1><input id="designName" aria-label="Name of this design" maxlength="60" autocomplete="off" spellcheck="false"></h1>
+    <button id="designs" aria-haspopup="dialog">Designs</button>
+  </div>
   <div class="row top">
-    <h1>Room plan</h1>
+    <p id="saved" role="status"></p>
     <div class="row">
       <button id="undo" disabled>Undo</button>
       <button id="redo" disabled>Redo</button>
@@ -140,6 +156,11 @@ button.main{background:var(--accent);border-color:var(--accent);color:var(--onac
   </section>
   <section><button id="reset">Start over with the sample room</button></section>
 </div>
+<dialog id="designBox" aria-labelledby="designTitle">
+  <div class="row top"><h2 id="designTitle">Your designs</h2><button id="closeDesigns">Close</button></div>
+  <ul id="designList"></ul>
+  <div class="row"><button class="main" id="newDesign">New design</button><button id="undelete" hidden>Undo delete</button><p id="designNote" role="status"></p></div>
+</dialog>
 <div id="wait" role="status"><b>Bedroom designer</b><span id="waitText">Loading the 3D tools…</span></div>
 
 <script type="module">
@@ -438,21 +459,53 @@ function removeFurniture() { const k = chosen; if (!plan.furniture[k]) return; c
 
 /* ---------- Current plan, undo and saving ---------- */
 let plan = copy(SAMPLE), picked = -1, past = [], future = [];
-try {
-  const saved = JSON.parse(localStorage.getItem('bd-plan'));
-  const good = saved && ['w', 'd', 'h'].every(k => Number.isFinite(saved[k])) && Array.isArray(saved.items) && saved.items.length < 12
-    && saved.items.every(i => NAMES[i.type] && [0, 1, 2, 3].includes(i.wall) && [i.at, i.w, i.h].every(Number.isFinite) && (i.type !== 'window' || Number.isFinite(i.sill)))
-    && saved.items.some(i => i.type === 'window');
-  plan = good && fit(saved) || plan; // plans saved before molding could be set get 2 inches
-} catch {}
+// Turns a stored plan into one that is safe to show, or null
+function goodPlan(saved) {
+  try {
+    const good = saved && ['w', 'd', 'h'].every(k => Number.isFinite(saved[k])) && Array.isArray(saved.items) && saved.items.length < 12
+      && saved.items.every(i => NAMES[i.type] && [0, 1, 2, 3].includes(i.wall) && [i.at, i.w, i.h].every(Number.isFinite) && (i.type !== 'window' || Number.isFinite(i.sill)))
+      && saved.items.some(i => i.type === 'window');
+    return good && fit(saved) || null; // plans saved before molding could be set get 2 inches
+  } catch { return null; }
+}
+
+/* ---------- Named designs ----------
+   Each design has its own entry in the browser's storage: bd-design-<id> holds { name, at, plan }.
+   bd-open is the id of the design on screen. Only this section touches storage for designs, so a
+   server could take its place later. */
+const store = {
+  read(id) { try { const d = JSON.parse(localStorage.getItem('bd-design-' + id)); return d && typeof d.name === 'string' && d.plan ? { name: d.name.slice(0, 60), at: +d.at || 0, plan: d.plan } : null; } catch { return null; } },
+  write(id, d) { try { localStorage.setItem('bd-design-' + id, JSON.stringify(d)); return true; } catch { return false; } },
+  remove(id) { try { localStorage.removeItem('bd-design-' + id); } catch {} },
+  list() { // newest change first
+    let ids = []; try { ids = Object.keys(localStorage).filter(k => k.startsWith('bd-design-')).map(k => k.slice(10)); } catch {}
+    return ids.map(id => ({ id, ...store.read(id) })).filter(d => d.plan).sort((a, b) => b.at - a.at);
+  },
+  open(id) { try { if (id === undefined) return localStorage.getItem('bd-open'); localStorage.setItem('bd-open', id); } catch {} return null; }
+};
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function freeName(name) { // "Loft", then "Loft 2", "Loft 3"
+  const used = new Set(store.list().map(d => d.name)); if (!used.has(name)) return name;
+  const base = name.replace(/ \d+$/, '').slice(0, 55); let n = 2; while (used.has(`${base} ${n}`)) n++; return `${base} ${n}`;
+}
+let design = { id: newId(), name: 'My bedroom' };
+{
+  const all = store.list(), was = all.find(d => d.id === store.open()) || all[0]; let old = null;
+  if (was) { design = { id: was.id, name: was.name }; plan = goodPlan(was.plan) || plan; }
+  else { try { old = goodPlan(JSON.parse(localStorage.getItem('bd-plan'))); } catch {} if (old) plan = old; } // the one room kept before designs had names
+}
 let onLook = () => {};      // called when only the selection changes
+let onOpen = () => {};      // called when another design is opened
 let onPlan = () => {};      // the 3D room listens here
 let tab = 'layout', brush = -1; // brush: the wall being painted, or -1 for all four
 function note(text, warn) { $('note').textContent = text; $('note').classList.toggle('warn', !!warn); }
-function save() { try { localStorage.setItem('bd-plan', JSON.stringify(plan)); } catch {} }
+function save() {
+  const ok = store.write(design.id, { name: design.name, at: Date.now(), plan }); store.open(design.id);
+  $('saved').textContent = ok ? 'Saved in this browser' : 'Not saved: this browser blocks storage or is full'; $('saved').classList.toggle('warn', !ok); return ok;
+}
 // Records a finished change. "before" is the plan as it was.
 function commit(before) {
-  if (JSON.stringify(before) === JSON.stringify(plan)) return;
+  if (JSON.stringify(before) === JSON.stringify(plan)) { drawPanel(); return; }
   past.push(before); if (past.length > 100) past.shift(); future = [];
   save(); drawPanel(); onPlan(true);
 }
@@ -467,6 +520,35 @@ function step(from, to) {
   to.push(plan); plan = from.pop(); if (picked >= plan.items.length) picked = -1; if (chosen >= plan.furniture.length) chosen = -1;
   note(''); save(); drawPanel(); onPlan(true);
 }
+
+// Puts a design on screen. The undo history starts fresh.
+function openDesign(id, name, next) {
+  design = { id, name }; plan = next; past = []; future = []; picked = chosen = brush = -1;
+  $('designName').value = name; note(''); drawPanel(); onPlan(true); onLook(); onOpen();
+}
+let deleted = null; // the last deleted design, until the list is closed
+function miniPlan(p) { // small picture for the list
+  const g = 0.25, color = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#999';
+  const items = p.items.map(i => { const f = frame2(p, i.wall), a = f.o[0] + f.u[0] * i.at, b = f.o[1] + f.u[1] * i.at; return `<path d="M${a} ${b}l${f.u[0] * i.w} ${f.u[1] * i.w}" stroke="${i.type === 'door' ? 'var(--panel)' : 'var(--glass)'}" stroke-width=".13"/>`; }).join('');
+  return `<svg viewBox="${-p.w / 2 - g} ${-p.d / 2 - g} ${p.w + 2 * g} ${p.d + 2 * g}" aria-hidden="true"><rect x="${-p.w / 2}" y="${-p.d / 2}" width="${p.w}" height="${p.d}" fill="var(--floor)" stroke="var(--ink)" stroke-width=".13"/>${items}${[...p.furniture].sort((a, b) => !!KIT[b.kind].flat - !!KIT[a.kind].flat).map(f => `<rect x="${-f.w / 2}" y="${-f.d / 2}" width="${f.w}" height="${f.d}" fill="${color(f.colors[isBed(f) ? 1 : 0])}" stroke="var(--ink)" stroke-width=".04" transform="translate(${f.x - p.w / 2} ${f.z - p.d / 2}) rotate(${f.turn})"/>`).join('')}</svg>`;
+}
+function when(at) {
+  const d = new Date(at), t = new Date(), days = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5);
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return days === 0 ? `Changed today, ${time}` : days === 1 ? `Changed yesterday, ${time}` : `Changed ${d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}`;
+}
+function drawDesigns(text = '') {
+  $('designList').replaceChildren(...store.list().map(d => {
+    const p = goodPlan(copy(d.plan)), li = document.createElement('li'), here = d.id === design.id; li.dataset.id = d.id;
+    li.innerHTML = `<button class="openIt" data-do="open">${p ? miniPlan(p) : ''}<span><b></b><small></small></span></button><button data-do="copy">Copy</button><button data-do="delete">Delete</button>`;
+    li.querySelector('b').textContent = d.name; li.querySelector('small').textContent = (here ? 'Open now. ' : '') + when(d.at);
+    for (const b of li.querySelectorAll('button:not(.openIt)')) b.setAttribute('aria-label', `${b.textContent} ${d.name}`);
+    if (here) li.firstChild.setAttribute('aria-current', 'true'); if (!p) li.firstChild.disabled = true;
+    return li;
+  }));
+  $('designNote').textContent = text; $('undelete').hidden = !deleted;
+}
+function newDesign(name, next) { name = freeName(name); openDesign(newId(), name, next); return save(); }
 
 /* ============================================================
    THE FLOOR PLAN DRAWING
@@ -806,8 +888,27 @@ $('undo').addEventListener('click', () => step(past, future));
 $('redo').addEventListener('click', () => step(future, past));
 $('reset').addEventListener('click', () => { picked = chosen = -1; const b = plan; plan = copy(SAMPLE); commit(b); note('This is the sample room. Undo brings yours back.'); });
 $('units').addEventListener('click', () => { metric = !metric; try { localStorage.setItem('bd-units', metric ? 'm' : 'ft'); } catch {} drawPanel(); });
+$('designName').value = design.name;
+$('designName').addEventListener('change', e => { const v = e.target.value.replace(/\s+/g, ' ').trim(); if (v && v !== design.name) { design.name = v; save(); } e.target.value = design.name; });
+$('designName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); else if (e.key === 'Escape') { e.target.value = design.name; e.target.blur(); } });
+$('designs').addEventListener('click', () => { deleted = null; if (!store.read(design.id)) save(); drawDesigns(); $('designBox').showModal(); });
+$('closeDesigns').addEventListener('click', () => $('designBox').close());
+$('designBox').addEventListener('click', e => { if (e.target === e.currentTarget) e.target.close(); }); // a click beside the box
+$('newDesign').addEventListener('click', () => { newDesign('New design', copy(SAMPLE)); $('designBox').close(); $('designName').focus(); $('designName').select(); });
+$('designList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const id = b.closest('li').dataset.id, d = store.read(id); if (!d) { drawDesigns('That design is no longer here.'); return; }
+  if (b.dataset.do === 'open') { if (id !== design.id) { openDesign(id, d.name, goodPlan(d.plan)); store.open(id); $('saved').textContent = 'Saved in this browser'; } $('designBox').close(); }
+  else if (b.dataset.do === 'copy') { const name = freeName(d.name), ok = store.write(newId(), { name, at: Date.now(), plan: d.plan }); drawDesigns(ok ? `Copied as ${name}.` : 'The copy could not be saved. The browser storage is full.'); }
+  else {
+    store.remove(id); deleted = { id, ...d };
+    if (id === design.id) { const n = store.list().find(d => goodPlan(copy(d.plan))); if (n) { openDesign(n.id, n.name, goodPlan(n.plan)); store.open(n.id); } else newDesign('My bedroom', copy(SAMPLE)); }
+    drawDesigns(`Deleted ${d.name}.`); $('undelete').focus();
+  }
+});
+$('undelete').addEventListener('click', () => { const { id, ...d } = deleted; deleted = null; drawDesigns(store.write(id, d) ? `${d.name} is back.` : ''); $('closeDesigns').focus(); });
+if (store.read(design.id)) { store.open(design.id); $('saved').textContent = 'Saved in this browser'; } else save();
 addEventListener('keydown', e => {
-  if (!(e.ctrlKey || e.metaKey) || e.target.matches?.('input:not([type=range])')) return;
+  if ($('designBox').open || !(e.ctrlKey || e.metaKey) || e.target.matches?.('input:not([type=range])')) return;
   const k = e.key.toLowerCase();
   if (k === 'z' && !e.shiftKey) { e.preventDefault(); step(past, future); } else if (k === 'y' || k === 'z') { e.preventDefault(); step(future, past); }
 });
@@ -1958,7 +2059,7 @@ const lift = e => { if (!fingers.delete(e.pointerId)) return; canvas.classList.r
     const hit = pieceAt(e); if (hit) { tab = 'furniture'; picked = -1; chosen = hit.k; note('Drag to move it.'); drawPanel(); drawRing(); wake(); return; } const d = doorAt(e); if (d !== undefined) slideDoor(d); } };
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
 canvas.addEventListener('wheel', e => { e.preventDefault(); trip = null; walk(-Math.sign(e.deltaY) * Math.min(0.25, Math.abs(e.deltaY) * 0.002), 0); wake(); }, { passive: false });
-addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!MOVES[k] || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,select,.item')) return; e.preventDefault(); trip = null; keys.add(k); wake(); });
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!MOVES[k] || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,select,.item,dialog')) return; e.preventDefault(); trip = null; keys.add(k); wake(); });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
 new ResizeObserver(() => { resize(); drawPlan(); }).observe(stage);
@@ -1979,10 +2080,11 @@ goTo('room', true);
 setLevel(first);
 onPlan = done => { stale = true; wake(); if (done) build(), stale = false; relight(done); };
 onLook = () => { drawRing(); wake(); };
+onOpen = () => goTo('room', true);
 relight(true);
 await pause();
 $('wait').classList.add('done');
-window.room = { goTo, setLevel, slideDoor, renderer, place: (x, z, y, a, b) => { trip = null; pos.set(x, y, z); yaw = a; pitch = b; wake(); }, state: () => ({ plan, pos: pos.toArray(), yaw, pitch, working, exposure: renderer.toneMappingExposure, past: past.length, doors: closetDoors.map(d => d.g.position.x) }) }; // for testing
+window.room = { goTo, setLevel, slideDoor, renderer, place: (x, z, y, a, b) => { trip = null; pos.set(x, y, z); yaw = a; pitch = b; wake(); }, state: () => ({ plan, design, pos: pos.toArray(), yaw, pitch, working, exposure: renderer.toneMappingExposure, past: past.length, doors: closetDoors.map(d => d.g.position.x) }) }; // for testing
 }
 </script>
 </body>

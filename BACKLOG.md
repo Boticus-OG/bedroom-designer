@@ -3,7 +3,7 @@
 Planned next, in order:
 
 1. Final photoreal render
-2. Saving, sharing and public launch
+2. Accounts, sharing by link and public launch (named designs are saved in the browser today)
 
 For later:
 
