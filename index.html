@@ -302,8 +302,9 @@ const KIT = {
   secretary: { name: 'Secretary desk', size: [33.5, 11, 71], fixed: true, parts: [['Finish', 'wood', '#c4843f']] },
   vanity: { name: 'Vanity', size: [31.5, 15.75, 56.1], fixed: true, brings: 'stool', parts: [['Finish', 'wood', '#f3f2ee']] },
   stool: { name: 'Vanity stool', size: [14.56, 11, 16.93], fixed: true, parts: [['Finish', 'wood', '#f3f2ee'], ['Seat', 'cloth', '#ddd3c0']] },
+  shelfstand: { name: 'Nightstand with shelves', size: [18, 14, 26], min: [12, 10, 18], max: [30, 20, 36], parts: [['Finish', 'wood', '#f3f2ee']] },
   bed: { name: 'Plain bed', size: [41, 80, 42], min: [30, 60, 20], max: [84, 90, 70], parts: [['Frame', 'wood', '#b58d63'], ['Bedding', 'cloth', '#5f7f95']], sizes: { Twin: [41, 80], Full: [57, 80], Queen: [63, 85] } },
-  nightstand: { name: 'Nightstand', size: [20, 16, 24], min: [12, 10, 14], max: [36, 26, 36], parts: [['Finish', 'wood', '#b58d63']] },
+  nightstand: { name: 'Nightstand with drawers', size: [20, 16, 24], min: [12, 10, 14], max: [36, 26, 36], parts: [['Finish', 'wood', '#b58d63']] },
   dresser: { name: 'Dresser', size: [54, 19, 33], min: [24, 14, 24], max: [80, 28, 60], parts: [['Finish', 'wood', '#efece4']] },
   desk: { name: 'Plain desk', size: [48, 24, 30], min: [30, 18, 26], max: [84, 36, 44], parts: [['Finish', 'wood', '#b58d63'], ['Legs', 'wood', '#efece4']] },
   chair: { name: 'Desk chair', size: [25, 25, 36], min: [18, 18, 28], max: [32, 32, 50], parts: [['Fabric', 'cloth', '#4b4d50']] },
@@ -350,8 +351,8 @@ function keepClear(p, i) {
   const f = frame2(p, i.wall), deep = i.type === 'door' ? i.w : 0.55, a = i.at + i.w / 2;
   return { x: f.o[0] + p.w / 2 + f.u[0] * a + f.n[0] * deep / 2, z: f.o[1] + p.d / 2 + f.u[1] * a + f.n[1] * deep / 2, w: i.w, d: deep, turn: i.wall % 2 ? 90 : 0 };
 }
-// The floor that a bed's drawers need to slide out
-function drawerRoom(f) { const r = KIT[f.kind].reach * IN, u = (f.flip ? -1 : 1) * (f.w + r) / 2, a = rad(f.turn); return { x: f.x + u * Math.cos(a), z: f.z + u * Math.sin(a), w: r, d: f.d - 0.02, turn: f.turn }; }
+// The floor that a bed's drawers need to slide out. The open shelf at the head end needs none.
+function drawerRoom(f) { const r = KIT[f.kind].reach * IN, u = (f.flip ? -1 : 1) * (f.w + r) / 2, v = 0.185, a = rad(f.turn); return { x: f.x + u * Math.cos(a) - v * Math.sin(a), z: f.z + u * Math.sin(a) + v * Math.cos(a), w: r, d: f.d - 0.39, turn: f.turn }; }
 function blocked(p, f) {
   if (KIT[f.kind].flat) return '';
   if (KIT[f.kind].reach) { const q = drawerRoom(f); if (corners(q).some(([x, z]) => x < 0 || z < 0 || x > p.w || z > p.d) || p.furniture.some(g => !KIT[g.kind].flat && (g.x !== f.x || g.z !== f.z) && crosses(g, q, 0.02))) return `The drawers need ${show(KIT[f.kind].reach * IN)} to open.`; }
@@ -380,7 +381,7 @@ function findSpot(p, f) {
   if (f.kind === 'chair') for (const g of p.furniture) if (g.kind === 'desk') list.push(beside(g, -g.w * 0.1, g.d / 2 + f.d * 0.28, 180));
   if (f.kind === 'chair') for (const g of p.furniture) if (g.kind === 'secretary') list.push(beside(g, g.w * 0.24, (g.d + f.d) / 2 + 0.03, 180));
   if (f.kind === 'stool') for (const g of p.furniture) if (g.kind === 'vanity') list.push(beside(g, 0, g.d / 2 + f.d * 0.15, 0));
-  if (f.kind === 'nightstand') for (const g of p.furniture) if (isBed(g)) for (const s of [1, -1]) list.push(beside(g, s * (g.w + f.w + 0.05) / 2, (f.d - g.d) / 2, 0));
+  if (f.kind === 'nightstand' || f.kind === 'shelfstand') for (const g of p.furniture) if (isBed(g)) for (const s of [1, -1]) list.push(beside(g, s * (g.w + f.w + 0.05) / 2, (f.d - g.d) / 2, 0));
   if (f.kind === 'rug') { for (const g of p.furniture) if (isBed(g)) list.push(beside(g, 0, g.d * 0.28, 90)); for (const turn of [0, 90]) list.push({ ...f, x: p.w / 2, z: p.d / 2, turn }); }
   if (f.kind === 'beanbag') for (const [x, z] of [[1, 1], [0, 1], [1, 0], [0, 0]]) list.push({ ...f, x: x * p.w, z: z * p.d, turn: (Math.atan2(x - 0.5, 0.5 - z) * 180 / Math.PI + 360) % 360 });
   // Then along the walls, with the back to the wall: big pieces from the middle, small ones from the corners
@@ -1687,6 +1688,14 @@ Object.assign(BUILD, {
     S.plate(F, M, -0.009, 0.02, { hole: outline(el(0.153, 0.222)), round: 0.005 }); S.plate(F, M, -0.012, 0.006, { round: 0.001 });
     const face = new THREE.ShapeGeometry(outline(el(0.155, 0.224)), 24); P.mirror(face, 0, my + 0.0, pz + 0.001, tilt); S.rose(F, 0, Y(62) - my, 0.011, 0.95);
     return [[-x, T - 0.13, -z, x, T, z - 0.02], [-u, T, -z, u, sh, hz], [-0.19, sh, pz - 0.02, 0.19, h, pz + 0.02], [-ax, 0, z - 0.06, -ax + 0.04, T, z - 0.02], [ax - 0.04, 0, z - 0.06, ax, T, z - 0.02]];
+  },
+  // Open nightstand: two sides, a back, a flat top and three shelves
+  shelfstand(P, { w, d, h, colors: [c] }) {
+    const F = partMat('wood', c), x = w / 2, z = d / 2, t = 0.018, foot = 0.05, step = (h - t - foot) / 3;
+    P.box(F, -x, 0, -z, -x + t, h - t, z, 0.002); P.box(F, x - t, 0, -z, x, h - t, z, 0.002); P.box(F, -x, h - t, -z, x, h, z, 0.002);
+    P.box(F, -x + t, foot, -z, x - t, h - t, -z + 0.008, 0.001); P.box(F, -x + t, 0, z - 0.03, x - t, foot, z - 0.015, 0.001);
+    for (let i = 0; i < 3; i++) P.box(F, -x + t, foot + i * step, -z + 0.008, x - t, foot + i * step + t, z - 0.003, 0.002);
+    return [[-x, 0, -z, -x + t, h, z], [x - t, 0, -z, x, h, z], [-x, 0, -z, x, h, -z + 0.01], [-x, h - t, -z, x, h, z], ...[0, 1, 2].map(i => [-x, foot + i * step, -z, x, foot + i * step + t, z])];
   },
   stool(P, { w, d, h, colors: [c, cloth] }) {
     const C = carver(P), F = partMat('wood', c), x = w / 2 - 0.014, z = d / 2 - 0.014, top = h - 0.045;
