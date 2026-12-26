@@ -57,6 +57,29 @@ dialog>div{padding:14px 16px}dialog h2{font-size:22px;margin:0}
 .own{display:flex;gap:8px;align-items:end;margin-top:10px}
 .own input[type=color]{display:block;width:64px;height:44px;margin-top:3px;padding:3px;border:1px solid var(--line);border-radius:8px;background:transparent;cursor:pointer}
 .own .f:last-child{flex:1}
+.rows{display:grid;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.go{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:8px 10px 8px 14px;border:0;border-radius:0;text-align:left;white-space:normal}
+.go+.go{border-top:1px solid var(--line)}.go:hover{background:var(--hover)}.go:focus-visible{outline-offset:-3px;border-radius:12px}
+.go span{flex:1}.go b{display:block;font-weight:600;line-height:1.25}.go small{display:block;font-size:14px;line-height:1.3;color:var(--soft)}
+.go em{flex:none;padding:3px 11px;border:1px solid var(--line);border-radius:99px;font-style:normal;font-size:14px;font-weight:600;color:var(--accent)}
+.slim .go{min-height:44px;padding-block:5px}.slim .go span{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ico,.chev{flex:none;width:26px;height:26px;fill:none;stroke:var(--soft);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.chev{width:20px;height:20px}.go.on .ico{stroke:var(--accent)}
+#page h3{margin-top:20px}#page h4{margin:12px 0 6px;font-size:14px;font-weight:400;color:var(--soft)}
+#crumbs{display:flex;gap:10px;align-items:center;margin:14px 0 12px}#crumbs[hidden]{display:none}#crumbs h2{margin:0;font-size:20px;line-height:1.2}
+#back{flex:none;display:grid;place-content:center;width:44px;padding:0;border-radius:99px}#crumbs nav{display:flex;flex-wrap:wrap;align-items:center;gap:0 5px;font-size:14px;color:var(--soft)}#crumbs nav i{font-style:normal}
+#crumbs nav button{min-height:24px;padding:0;border:0;border-radius:4px;font-size:14px;color:var(--soft)}#crumbs nav button:hover{color:var(--accent);text-decoration:underline}
+#piece{margin-top:0}#page>.rows:first-child{margin-top:14px}#crumbs:not([hidden])+#page>:first-child{margin-top:0}
+.hush{margin:12px 0;font-size:14px;color:var(--soft)}.hush:empty{display:none}
+fieldset{margin:0 0 12px;padding:12px 14px 14px;border:1px solid var(--line);border-radius:12px}legend{padding:0 6px;margin-left:-6px;font-weight:600;font-size:15px}
+fieldset>:first-child h4,fieldset>h4:first-of-type{margin-top:0}fieldset .pick{margin:0;gap:6px}fieldset .pick button{min-height:38px;padding:0 11px;font-size:15px}fieldset .pick+.dial,fieldset .pick+.switch,fieldset .pick+h4{margin-top:12px}
+.dial{display:grid;grid-template-columns:1fr 84px;align-items:center;column-gap:10px}.dial+.dial{margin-top:8px}.dial label{font-size:15px}.dial input[type=range]{grid-column:1/-1;height:30px}
+.num{width:100%;min-height:34px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:15px system-ui,sans-serif;text-align:right}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer}.switch input{appearance:none;flex:none;width:44px;height:26px;margin:0;border-radius:99px;background:var(--line);cursor:pointer;transition:background .15s}
+.switch input::before{content:"";display:block;width:20px;height:20px;margin:3px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0005;transition:transform .15s}.switch input:checked{background:var(--accent)}.switch input:checked::before{transform:translateX(18px)}
+.prints{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}.prints button{aspect-ratio:1;min-height:0;padding:0;border-radius:8px;background-size:cover}
+.prints button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:1px}
+.looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.looks button{display:flex;flex-direction:column;height:auto;padding:0;overflow:hidden;font-size:14px;line-height:1.2;white-space:normal;text-align:left}.looks svg{width:100%}.looks span{padding:6px 8px 8px}
+.meter{display:grid;grid-template-columns:1fr auto;gap:6px;margin:14px 0;font-size:15px}.meter i{grid-column:1/-1;height:6px;border-radius:9px;background:linear-gradient(90deg,#e2b13c var(--v),var(--line) 0)}
 #note{min-height:20px;margin:8px 0 0;font-size:14px;color:var(--soft)}#note.warn{color:var(--warn)}
 label[for=level]{display:flex;justify-content:space-between;font-weight:600}
 label[for=level] output{font-weight:400;color:var(--soft)}
@@ -154,6 +177,7 @@ button.main{background:var(--accent);border-color:var(--accent);color:var(--onac
   <section id="selected" hidden>
     <div class="row top" style="margin-bottom:8px"><h2 id="selName" style="margin:0"></h2><button id="remove">Remove</button></div>
     <div id="fields"></div>
+    <button id="toCover" hidden style="margin-top:10px">Window options: curtains, shades, blinds</button>
   </section>
   <section>
     <h2>Add</h2>
@@ -170,9 +194,10 @@ button.main{background:var(--accent);border-color:var(--accent);color:var(--onac
     <section><h2>Ceiling</h2><div id="ceilingPart"></div></section>
   </div>
   <div id="furniture" role="tabpanel" aria-labelledby="tab-furniture" hidden>
-    <section><h2>Add a piece</h2><div class="pick" id="kit" style="margin:0"></div></section>
+    <div id="crumbs" hidden></div>
+    <div id="page"></div>
     <section id="piece" hidden>
-      <h2 id="pieceName"></h2>
+      <h2 id="pieceName" hidden></h2>
       <div class="pick"><button id="turn">Turn 90°</button><button id="copy">Copy</button><button id="takeout">Remove</button><button id="flip" hidden></button></div>
       <div class="pick" id="sizes"></div>
       <div id="pieceFields" class="three"></div>
@@ -248,6 +273,158 @@ function goodLook(l) {
       turn: !!f.turn, carpet: hexColor(f.carpet) ? f.carpet : d.floor.carpet, tile: hexColor(f.tile) ? f.tile : d.floor.tile }
   };
 }
+/* ============================================================
+   WINDOW COVERINGS: what hangs on a window, and the rules for it
+   A window can wear several layers at once. Each layer has an entry in COVER
+   with its settings: a list of choices, a number with its limits, a yes or no,
+   or a color. The panel, the saved plan and the 3D view all read this list.
+   ============================================================ */
+const FABRICS = { // direct: light that passes straight through. glow: light that passes but is scattered
+  sheer: { name: 'Sheer', direct: 0.42, glow: 0.4 }, linen: { name: 'Linen', direct: 0.05, glow: 0.18 }, cotton: { name: 'Cotton', direct: 0.01, glow: 0.13 },
+  velvet: { name: 'Velvet', direct: 0, glow: 0.03 }, blackout: { name: 'Blackout', direct: 0, glow: 0 }
+};
+const PRINTS = { solid: 'Solid', stripes: 'Stripes', pinstripe: 'Pinstripe', gingham: 'Gingham', plaid: 'Plaid', dots: 'Dots', stars: 'Stars', moons: 'Moons', zigzag: 'Zigzag', checks: 'Checks', waves: 'Waves', triangles: 'Triangles', leaves: 'Leaves', flowers: 'Flowers', ombre: 'Ombré', block: 'Color block' };
+const SHADES = { roller: 'Roller shade', honeycomb: 'Honeycomb shade', roman: 'Roman shade', woven: 'Woven wood shade', blinds: 'Horizontal blinds', vertical: 'Vertical blinds', shutters: 'Shutters' };
+const HEADINGS = { pocket: 'Rod pocket', grommet: 'Grommets', tab: 'Tab top', pinch: 'Pinch pleat', pencil: 'Pencil pleat', wave: 'Ripple fold' };
+const LENGTHS = { sill: 'To the sill', apron: 'Below the sill', float: 'Just above the floor', break: 'Breaking on the floor', puddle: 'Puddled', own: 'Own length' };
+const RODS = { round: 'Round rod', square: 'Square rod', track: 'Hidden track' };
+const FINIALS = { ball: 'Ball', cap: 'End cap', square: 'Cube', crystal: 'Crystal', spear: 'Spear', star: 'Star', none: 'None' };
+const print = () => ({ print: [PRINTS, 'solid'], ink: '#f3f2ee', repeat: [1 * IN, 24 * IN, 8 * IN], across: false });
+const COVER = {
+  shade: {
+    on: false, kind: [SHADES, 'roller'], drop: [0, 1, 0.5], top: [0, 0.9, 0], tilt: [-75, 75, 20], mount: [{ inside: 'Inside the opening', outside: 'Over the opening' }, 'inside'],
+    veil: [{ sheer: 'See-through', filter: 'Filters light', blackout: 'Blocks light' }, 'filter'], hem: [{ straight: 'Straight', scallop: 'Scalloped', wave: 'Wavy', point: 'Pointed' }, 'straight'],
+    fold: [{ flat: 'Flat', hobbled: 'Hobbled', relaxed: 'Relaxed' }, 'flat'], foldWide: [4 * IN, 12 * IN, 7 * IN], cell: [0.375 * IN, 1.5 * IN, 0.75 * IN], slat: [0.5 * IN, 4.5 * IN, 2 * IN], stack: [{ left: 'To the left', right: 'To the right', split: 'To both sides' }, 'left'],
+    panels: [{ 2: 'Two panels', 4: 'Four panels' }, '2'], cafe: false, box: true, tape: false, tapeColor: '#ddd3c0', color: '#efede7', ...print()
+  },
+  drape: {
+    on: false, close: [0, 1, 0.25], set: [{ pair: 'Pair', left: 'Left only', right: 'Right only' }, 'pair'], heading: [HEADINGS, 'pinch'], len: [LENGTHS, 'float'], drop: [12 * IN, 150 * IN, 84 * IN],
+    deep: [1 * IN, 8 * IN, 3.5 * IN], wide: [2 * IN, 12 * IN, 5 * IN], relax: [0, 1, 0.35], fabric: [FABRICS, 'linen'], color: '#ddd3c0', ...print(),
+    trim: [{ none: 'None', hem: 'Along the hem', edge: 'Inner edges', both: 'Hem and edges' }, 'none'], trimWide: [0.5 * IN, 14 * IN, 3 * IN], trimColor: '#50688a',
+    tie: [{ none: 'None', band: 'Fabric band', cord: 'Cord and tassel', hook: 'Metal holdback' }, 'none'], tieAt: [0.25, 0.75, 0.45], tieColor: '#c2a052'
+  },
+  sheer: { on: false, close: [0, 1, 1], deep: [1 * IN, 5 * IN, 2 * IN], wide: [2 * IN, 8 * IN, 3.5 * IN], thin: [0.1, 0.9, 0.55], len: [LENGTHS, 'float'], drop: [12 * IN, 150 * IN, 84 * IN], color: '#f6f5f1', ...print() },
+  top: { on: false, kind: [{ gathered: 'Gathered', scalloped: 'Scalloped', cornice: 'Padded box' }, 'gathered'], high: [5 * IN, 30 * IN, 14 * IN], match: true, color: '#ddd3c0', ...print() },
+  rod: { kind: [RODS, 'round'], thick: [0.5 * IN, 2.5 * IN, 1 * IN], finial: [FINIALS, 'ball'], past: [0, 36 * IN, 8 * IN], up: [0, 48 * IN, 5 * IN], away: [1.5 * IN, 10 * IN, 3.5 * IN], rings: true, color: '#6b4f3a' }
+};
+const COVER_LAYERS = ['shade', 'drape', 'sheer', 'top'];
+const SLATTED = ['blinds', 'vertical', 'shutters'];
+const layerOf = (name, values = {}) => Object.fromEntries(Object.entries(COVER[name]).map(([k, s]) => {
+  const v = values?.[k];
+  if (typeof s === 'boolean') return [k, typeof v === 'boolean' ? v : s];
+  if (typeof s === 'string') return [k, hexColor(v) ? v : s];
+  if (s.length === 3) return [k, Number.isFinite(v) ? clamp(v, s[0], s[1]) : s[2]];
+  return [k, Object.hasOwn(s[0], v) ? v : s[1]];
+}));
+const covered = c => !!c && COVER_LAYERS.some(l => c[l].on);
+const hangs = c => c.drape.on || c.sheer.on || c.top.on && c.top.kind !== 'cornice'; // needs a rod
+// Fills in anything missing and settles what cannot go together
+function goodCover(c) {
+  if (!c || typeof c !== 'object') return undefined;
+  const g = Object.fromEntries(Object.keys(COVER).map(l => [l, layerOf(l, c[l])]));
+  if (g.rod.kind === 'track' && ['pocket', 'grommet', 'tab'].includes(g.drape.heading)) g.drape.heading = 'wave';
+  // Folds need room between the rod and the wall, and sheers hang behind the curtains
+  const front = g.shade.on && g.shade.mount === 'outside' ? 0.07 : 0; // a shade over the opening stands out from the wall
+  const need = front + (g.drape.on ? g.drape.deep / 2 + (g.sheer.on ? g.sheer.deep + 0.03 : 0.015) : g.sheer.on ? g.sheer.deep / 2 + 0.015 : 0);
+  g.rod.away = Math.min(COVER.rod.away[1], Math.max(g.rod.away, need));
+  if (g.shade.kind === 'shutters') g.shade.slat = Math.max(g.shade.slat, 1.5 * IN); if (g.shade.kind === 'vertical') g.shade.slat = Math.max(g.shade.slat, 2 * IN); if (g.shade.kind === 'blinds') g.shade.slat = Math.min(g.shade.slat, 2.5 * IN);
+  return g;
+}
+const freshCover = () => goodCover({});
+// Where everything hangs, in the wall's own measures: x along the wall, y up, z into the room
+function hanging(p, i, c = i.cover) {
+  const L = wallLength(p, i.wall), x0 = i.at, x1 = i.at + i.w, y0 = i.sill, y1 = i.sill + i.h, r = c.rod.thick / 2;
+  const rodY = c.rod.kind === 'track' ? Math.min(y1 + c.rod.up, p.h - 0.012) : Math.min(y1 + c.rod.up, p.h - r - 0.05), left = Math.max(0.05, x0 - c.rod.past), right = Math.min(L - 0.05, x1 + c.rod.past), away = c.rod.away;
+  const hem = d => ({ sill: y0 + 0.005, apron: y0 - 5 * IN, float: 0.5 * IN, break: -1.5 * IN, puddle: -9 * IN, own: rodY - d.drop })[d.len];
+  const front = c.shade.on && c.shade.mount === 'outside' ? 0.07 : 0, both = c.drape.on && c.sheer.on, back = front + (both ? c.sheer.deep + 0.02 : 0.012), sheerZ = both ? front + c.sheer.deep / 2 + 0.01 : away;
+  return { back, sheerZ, sheerRoom: both ? c.sheer.deep : 2 * (away - front - 0.012), L, x0, x1, y0, y1, r, rodY, left, right, away, hem: d => Math.max(hem(d), -14 * IN) };
+}
+// Length of a wavy line compared with its width, for waves of this depth and spacing
+function ripple(deep, wide) { let s = 0, was = 0; for (let k = 1; k <= 24; k++) { const z = deep / 2 * Math.sin(k / 24 * 2 * Math.PI); s += Math.hypot(wide / 24, z - was); was = z; } return s / wide; }
+// The size of one curtain panel: its place now, the number of folds and how wide the cloth is when flat
+function panelsOf(h, d, set = 'pair', room = 2 * (h.away - h.back)) {
+  const span = h.right - h.left, full = set === 'pair' ? span / 2 : span, n = Math.max(2, Math.round(full / d.wide)), flat = full * ripple(d.deep, full / n), stack = Math.min(full, Math.max(0.09, n * 0.034));
+  const w = stack + (full - stack) * d.close, most = Math.max(d.deep, Math.min(0.17, room));
+  let deep = d.deep; while (deep < most && ripple(deep, w / n) * w < flat) deep += 0.002; // drawn aside, the same cloth makes deeper folds
+  const one = side => ({ side, x0: side < 0 ? h.left : h.right - w, x1: side < 0 ? h.left + w : h.right, n, flat, deep });
+  return set === 'pair' ? [one(-1), one(1)] : [one(set === 'left' ? -1 : 1)];
+}
+/* How much light a covering lets in. The opening is split into a grid of n by n cells.
+   "sky" is the share of daylight for red, green and blue, and "sun" the share of direct sun. */
+const VEIL = 14;
+function veilOf(p, i, sunUp = 0.9) {
+  const c = i.cover; if (!covered(c)) return null;
+  const h = hanging(p, i), sky = new Float32Array(VEIL * VEIL * 3).fill(1), sun = new Float32Array(VEIL * VEIL).fill(1), s = c.shade;
+  const rgb = hex => [1, 3, 5].map(k => (parseInt(hex.slice(k, k + 2), 16) / 255) ** 2.2);
+  const lay = (test, direct, glow, color, open = direct) => { const q = rgb(color); for (let b = 0; b < VEIL; b++) for (let a = 0; a < VEIL; a++) {
+    const m = test(h.x0 + (a + 0.5) / VEIL * i.w, h.y0 + (b + 0.5) / VEIL * i.h); if (!m) continue; const at = b * VEIL + a;
+    sun[at] *= open; for (let k = 0; k < 3; k++) sky[at * 3 + k] *= direct + glow * q[k]; } };
+  if (s.on) {
+    const slits = up => { const f = Math.atan(up), t = rad(s.tilt); return clamp(1 - 1.12 * Math.abs(Math.sin(f - t)) / Math.max(0.05, Math.cos(f)), 0, 1); }, seen = [-0.8, -0.4, 0, 0.4, 0.8].reduce((a, v) => a + slits(v) / 5, 0);
+    const bottom = h.y1 - i.h * s.drop, topEdge = h.y1 - i.h * (s.kind === 'honeycomb' ? s.top * s.drop : 0);
+    if (s.kind === 'blinds') lay((x, y) => y > bottom, seen, 0.12, s.color, slits(sunUp));
+    else if (s.kind === 'shutters') lay((x, y) => !s.cafe || y < h.y0 + i.h * 0.55, seen * 0.8, 0.02, s.color, slits(sunUp) * 0.8);
+    else if (s.kind === 'vertical') { const k = clamp(Math.abs(Math.cos(rad(s.tilt * 1.2))), 0, 1); lay(x => { const u = (x - h.x0) / i.w; return s.stack === 'left' ? u < s.drop : s.stack === 'right' ? u > 1 - s.drop : Math.min(u, 1 - u) * 2 < s.drop; }, k * 0.75, 0.15, s.color, k * 0.6); }
+    else { const f = s.kind === 'woven' ? { sheer: [0.4, 0.25], filter: [0.16, 0.25], blackout: [0, 0] }[s.veil] : { sheer: [0.3, 0.4], filter: [0, 0.32], blackout: [0, 0] }[s.veil]; lay((x, y) => y > bottom && y < topEdge, f[0], f[1], s.color); }
+  }
+  const cloth = (d, f, set) => { const low = h.hem(d); for (const q of panelsOf(h, d, set)) lay((x, y) => x > q.x0 && x < q.x1 && y > low && y < h.rodY, f.direct * 0.8, f.glow, d.color); };
+  if (c.sheer.on) cloth(c.sheer, { direct: 0.15 + 0.65 * c.sheer.thin, glow: 0.3 }, 'pair');
+  if (c.drape.on) cloth(c.drape, FABRICS[c.drape.fabric], c.drape.set);
+  if (c.top.on) lay((x, y) => y > h.rodY - c.top.high, 0, 0.04, c.top.color);
+  return { n: VEIL, sky, sun };
+}
+// Ready-made looks. Anything not named keeps its usual setting.
+const LOOKS = [
+  ['Airy sheers', { sheer: { on: true, close: 0.85 }, rod: { color: '#c0c3c5', finial: 'cap', up: 6 * IN } }],
+  ['Linen and light', { sheer: { on: true, close: 1 }, drape: { on: true, close: 0.25, color: '#cdbfa6', len: 'break' }, rod: { color: '#2b2d2f', up: 8 * IN, past: 12 * IN, away: 5 * IN } }],
+  ['Sleep in', { shade: { on: true, kind: 'roller', veil: 'blackout', drop: 0.45, color: '#43474b' }, drape: { on: true, fabric: 'blackout', heading: 'grommet', close: 0.3, color: '#2c3e5a', deep: 4 * IN, wide: 6 * IN, relax: 0.15 }, rod: { color: '#c0c3c5', finial: 'cap', past: 12 * IN } }],
+  ['Starry night', { drape: { on: true, fabric: 'cotton', heading: 'grommet', close: 0.45, color: '#26364f', print: 'stars', ink: '#f0dca0', repeat: 9 * IN, wide: 6 * IN }, rod: { color: '#c2a052', finial: 'star', past: 10 * IN } }],
+  ['Boho', { shade: { on: true, kind: 'woven', drop: 0.35, color: '#b08a5b' }, drape: { on: true, heading: 'tab', close: 0.4, color: '#e9e0cf', trim: 'hem', trimWide: 6 * IN, trimColor: '#a35a3c', tie: 'cord', tieColor: '#a35a3c', len: 'puddle' }, rod: { color: '#b58d63', thick: 1.375 * IN, past: 9 * IN } }],
+  ['Velvet drama', { drape: { on: true, fabric: 'velvet', heading: 'pinch', close: 0.5, color: '#6d2f4a', deep: 4.5 * IN, wide: 5 * IN, len: 'puddle', tie: 'hook' }, rod: { color: '#c2a052', finial: 'crystal', thick: 1.5 * IN, past: 12 * IN, up: 9 * IN } }],
+  ['Gingham café', { drape: { on: true, fabric: 'cotton', heading: 'pocket', close: 0.55, color: '#f3f2ee', print: 'gingham', ink: '#c6483f', repeat: 2 * IN, len: 'apron', wide: 3 * IN, deep: 2 * IN }, top: { on: true, kind: 'gathered', high: 11 * IN }, rod: { color: '#f0efeb', past: 3 * IN, up: 2 * IN } }],
+  ['Color pop', { drape: { on: true, fabric: 'cotton', heading: 'wave', close: 0.35, color: '#f1c9b8', print: 'block', ink: '#dd8468', deep: 4 * IN, relax: 0 }, rod: { kind: 'track', up: 40 * IN, past: 10 * IN, color: '#f0efeb' } }],
+  ['Wood blinds', { shade: { on: true, kind: 'blinds', drop: 1, tilt: 25, color: '#a8743f', tape: true, tapeColor: '#d9bd94' } }],
+  ['Shutters', { shade: { on: true, kind: 'shutters', drop: 1, slat: 3.5 * IN, tilt: 30, color: '#f3f2ee' } }],
+  ['Soft Roman', { shade: { on: true, kind: 'roman', drop: 0.5, fold: 'hobbled', color: '#93a68b', print: 'leaves', ink: '#eef0e6', repeat: 11 * IN } }],
+  ['Honeycomb', { shade: { on: true, kind: 'honeycomb', drop: 0.7, top: 0.35, color: '#d5e3ec' } }]
+];
+/* ---------- Fabric prints ----------
+   Each print is drawn once in white on black. White shows the second color. A print repeats on all sides. */
+const tileCache = new Map();
+function tileOf(name) {
+  let c = tileCache.get(name); if (c) return c;
+  const N = 512, g = (c = Object.assign(document.createElement('canvas'), { width: N, height: N })).getContext('2d'); tileCache.set(name, c);
+  g.fillStyle = '#000'; g.fillRect(0, 0, N, N); g.fillStyle = g.strokeStyle = '#fff'; g.lineJoin = g.lineCap = 'round';
+  const gray = v => { g.fillStyle = `rgb(${v},${v},${v})`; };
+  // Draws a motif at a place, and again on the far side when it crosses an edge
+  const stamp = (x, y, turn, size, draw) => { for (const a of [-N, 0, N]) for (const b of [-N, 0, N]) { g.save(); g.translate(x + a, y + b); g.rotate(turn); g.scale(size, size); g.beginPath(); draw(); g.restore(); } };
+  const star = () => { for (let k = 0; k < 10; k++) { const r = k % 2 ? 0.42 : 1, a = k * Math.PI / 5 - Math.PI / 2; g.lineTo(r * Math.cos(a), r * Math.sin(a)); } g.fill(); };
+  const leaf = () => { g.moveTo(0, 0); g.quadraticCurveTo(0.5, -0.55, 0, -1.25); g.quadraticCurveTo(-0.5, -0.55, 0, 0); g.fill(); };
+  const draw = {
+    solid() {}, stripes() { g.fillRect(0, 0, N / 2, N); }, pinstripe() { for (let k = 0; k < 4; k++) g.fillRect(k * 128 + 56, 0, 12, N); },
+    gingham() { gray(128); g.fillRect(0, 0, N / 2, N); g.fillRect(0, 0, N, N / 2); gray(255); g.fillRect(0, 0, N / 2, N / 2); },
+    plaid() { g.globalAlpha = 0.45; for (const t of [0, 1]) { g.save(); if (t) { g.transform(0, 1, 1, 0, 0, 0); } g.fillRect(40, 0, 150, N); g.fillRect(330, 0, 44, N); g.fillRect(400, 0, 14, N); g.restore(); } g.globalAlpha = 0.9; g.fillRect(256, 0, 7, N); g.fillRect(0, 256, N, 7); },
+    dots() { for (const [x, y] of [[128, 128], [384, 384]]) stamp(x, y, 0, 62, () => { g.arc(0, 0, 1, 0, 7); g.fill(); }); },
+    stars() { for (const [x, y, s, t] of [[110, 120, 58, 0.2], [360, 70, 26, 0.6], [400, 300, 66, -0.25], [180, 390, 34, 0.1], [40, 300, 18, 0], [290, 210, 16, 0.4], [300, 470, 20, 0.2], [490, 180, 15, 0]]) stamp(x, y, t, s, star); },
+    moons() { for (const [x, y, s, t] of [[130, 140, 72, 0.3], [390, 390, 72, -0.4]]) stamp(x, y, t, s, () => { g.arc(0, 0, 1, 0.75, 5.53); g.bezierCurveTo(-0.15, -0.5, -0.15, 0.5, 0.732, 0.68); g.fill(); }); for (const [x, y, s] of [[390, 110, 26], [120, 390, 26], [265, 265, 15], [500, 260, 13], [260, 500, 13]]) stamp(x, y, 0.2, s, star); },
+    zigzag() { g.lineWidth = 58; g.lineCap = 'butt'; g.lineJoin = 'miter'; for (let k = -1; k < 6; k++) { g.beginPath(); for (let q = -1; q < 6; q++) g.lineTo(q * 128, k * 128 + (q % 2 ? 0 : 100) + 14); g.stroke(); } },
+    checks() { g.fillRect(0, 0, N / 2, N / 2); g.fillRect(N / 2, N / 2, N / 2, N / 2); },
+    waves() { g.lineWidth = 17; for (let r = 0; r < 4; r++) for (let k = -1; k < 5; k++) { const x = k * 128 + (r % 2) * 64, y = r * 128 + 128; g.save(); g.beginPath(); g.rect(x - 64, y - 130, 128, 131); g.clip(); for (const q of [120, 84, 48, 12]) { g.beginPath(); g.arc(x, y + 62, q, Math.PI, 0); g.stroke(); } g.restore(); } },
+    triangles() { for (let r = 0; r < 4; r++) for (let k = -1; k < 5; k++) { const x = k * 128 + (r % 2) * 64, y = r * 128; gray([255, 150, 85, 200][(k * 3 + r * 5 + 8) % 4]); g.beginPath(); g.moveTo(x + 64, y + 14); g.lineTo(x + 118, y + 114); g.lineTo(x + 10, y + 114); g.fill(); } },
+    leaves() { for (const [x, y, t] of [[128, 235, 0.5], [384, 491, -0.5], [400, 215, -0.15], [140, 480, 0.12]]) { stamp(x, y, t, 1, () => { g.lineWidth = 7; g.moveTo(0, 40); g.quadraticCurveTo(10, -70, 0, -150); g.stroke(); }); for (let k = 0; k < 4; k++) for (const s of [-1, 1]) stamp(x + Math.sin(t) * (k * 42 - 10) + 4, y - Math.cos(t) * (k * 42 - 10), t + s * 0.95, 50 - k * 6, leaf); stamp(x + Math.sin(t) * 140, y - Math.cos(t) * 140, t, 38, leaf); } },
+    flowers() { for (const [x, y, s, n] of [[130, 130, 46, 5], [385, 385, 46, 5], [390, 120, 28, 6], [120, 390, 28, 6]]) { for (let k = 0; k < n; k++) stamp(x + Math.cos(k * 6.2832 / n) * s, y + Math.sin(k * 6.2832 / n) * s, 0, s * 0.66, () => { g.arc(0, 0, 1, 0, 7); g.fill(); }); g.save(); g.fillStyle = '#000'; stamp(x, y, 0, s * 0.42, () => { g.arc(0, 0, 1, 0, 7); g.fill(); }); g.restore(); } for (const [x, y, t] of [[250, 60, 1], [270, 280, -0.7], [20, 260, 0.5], [500, 500, 2.2]]) for (const s of [-0.5, 0.5]) stamp(x, y, t + s, 40, leaf); },
+    ombre() { const q = g.createLinearGradient(0, N, 0, 0); q.addColorStop(0.08, '#fff'); q.addColorStop(0.75, '#000'); g.fillStyle = q; g.fillRect(0, 0, N, N); },
+    block() { g.fillRect(0, N * 0.62, N, N * 0.38); }
+  };
+  draw[name]?.(); return c;
+}
+const WHOLE = ['ombre', 'block']; // drawn once over the whole length of the cloth
+// A small picture of a print in its two colors
+function swatch(name, a, b) {
+  const c = Object.assign(document.createElement('canvas'), { width: 96, height: 96 }), g = c.getContext('2d'), t = tileOf(name), rgb = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)), p = rgb(a), q = rgb(b);
+  g.drawImage(t, 0, 0, 96, 96); const d = g.getImageData(0, 0, 96, 96); for (let k = 0; k < d.data.length; k += 4) { const m = d.data[k] / 255; for (let e = 0; e < 3; e++) d.data[k + e] = p[e] + (q[e] - p[e]) * m; } g.putImageData(d, 0, 0);
+  return c.toDataURL();
+}
 const NAMES = { window: 'Window', door: 'Door', closet: 'Closet' };
 const WALLS = ['Top', 'Right', 'Bottom', 'Left'];
 const LIMIT = { window: 4, door: 3, closet: 2 };
@@ -274,7 +451,7 @@ function fit(plan) {
     const s = SIZE[i.type], top = p.h - above(i.type);
     i.w = clamp(i.w, ...s.w);
     i.h = clamp(i.h, s.h[0], Math.min(s.h[1], top - (i.type === 'window' ? s.sill[0] : 0)));
-    if (i.type === 'window') i.sill = clamp(i.sill, s.sill[0], top - i.h);
+    if (i.type === 'window') { i.sill = clamp(i.sill, s.sill[0], top - i.h); const c = goodCover(i.cover); if (covered(c)) i.cover = c; else delete i.cover; }
     if (i.type === 'door') i.trim = clamp(i.trim ?? 2 * IN, ...SIZE.trim); else delete i.trim; // only doors have molding
   }
   for (let wall = 0; wall < 4; wall++) {
@@ -613,7 +790,7 @@ function step(from, to) {
 
 // Puts a design on screen. The undo history starts fresh.
 function openDesign(id, name, next) {
-  design = { id, name }; plan = next; past = []; future = []; picked = chosen = brush = -1;
+  design = { id, name }; plan = next; past = []; future = []; picked = chosen = brush = -1; page = 'home';
   $('designName').value = name; note(''); drawPanel(); onPlan(true); onLook(); onOpen();
 }
 let deleted = null; // the last deleted design, until the list is closed
@@ -690,13 +867,18 @@ function drawPlan() {
         <polyline points="${pts(i.wall, [[a, D + 0.29], [b, D + 0.29]])}" stroke="var(--soft)" stroke-width="${px}" stroke-dasharray="${4 * px}"/>`;
     } else if (i.type === 'window') {
       g = `<polygon points="${pts(i.wall, [[a, 0], [b, 0], [b, -T], [a, -T]])}" fill="var(--panel)" stroke="${c}" stroke-width="${w}"/><polyline points="${pts(i.wall, [[a, -T / 2], [b, -T / 2]])}" stroke="var(--glass)" stroke-width="${3 * px}"/>`;
+      if (i.cover) { // coverings, seen from above
+        const c = i.cover, H = hanging(p, i), wavy = (d, set, z, wide, room) => panelsOf(H, d, set, room).map(q => `<polyline points="${pts(i.wall, Array.from({ length: q.n * 6 + 1 }, (_, e) => [q.x0 + (q.x1 - q.x0) * e / q.n / 6, z + q.deep * 0.45 * Math.sin(e * Math.PI / 3)]))}" fill="none" stroke="var(--ink)" stroke-width="${(wide + 1.6) * px}" stroke-linejoin="round"/><polyline points="${pts(i.wall, Array.from({ length: q.n * 6 + 1 }, (_, e) => [q.x0 + (q.x1 - q.x0) * e / q.n / 6, z + q.deep * 0.45 * Math.sin(e * Math.PI / 3)]))}" fill="none" stroke="${d.color}" stroke-width="${wide * px}" stroke-linejoin="round"/>`).join('');
+        if (c.shade.on) g += `<polyline points="${pts(i.wall, [[a, c.shade.mount === 'inside' ? -0.03 : 0.04], [b, c.shade.mount === 'inside' ? -0.03 : 0.04]])}" stroke="${c.shade.color}" stroke-width="${3 * px}"/>`;
+        if (c.sheer.on) g += wavy(c.sheer, 'pair', H.sheerZ, 1.4, H.sheerRoom); if (c.drape.on) g += wavy(c.drape, c.drape.set, H.away, 2.6);
+      }
     } else {
       const h = i.hinge === 'left' ? a : b, q = i.hinge === 'left' ? b : a, [ex, ey] = at(i.wall, h, i.w), [fx, fy] = at(i.wall, q, 0), [hx, hy] = at(i.wall, h, 0);
       g = `<polygon points="${pts(i.wall, [[a, 0], [b, 0], [b, -T], [a, -T]])}" fill="var(--panel)"/>
         <path d="M${hx} ${hy}L${ex} ${ey}A${i.w} ${i.w} 0 0 ${i.hinge === 'left' ? 0 : 1} ${fx} ${fy}Z" fill="transparent"/><path d="M${ex} ${ey}A${i.w} ${i.w} 0 0 ${i.hinge === 'left' ? 0 : 1} ${fx} ${fy}" fill="none" stroke="${c}" stroke-width="${px}" stroke-dasharray="${3 * px}"/><path d="M${hx} ${hy}L${ex} ${ey}" stroke="${c}" stroke-width="${3 * px}"/>`;
     }
     const D = i.type === 'closet' ? -CLOSET_DEPTH : -T - 0.06;
-    s += `<g class="item" data-i="${k}" tabindex="0" role="button" aria-label="${NAMES[i.type]}, ${WALLS[i.wall].toLowerCase()} wall, ${show(i.at)} from the left corner"><polygon class="halo" points="${pts(i.wall, [[a, 0.14], [b, 0.14], [b, D], [a, D]])}" fill="var(--accent)" fill-opacity="${on ? 0.22 : 0}" stroke="var(--accent)" stroke-opacity="0" stroke-width="${2 * px}"/>${g}</g>`;
+    s += `<g class="item" data-i="${k}" ${tab === 'furniture' ? i.type === 'window' ? 'pointer-events="all" style="cursor:pointer"' : '' : ''} tabindex="${tab === 'furniture' && i.type !== 'window' ? -1 : 0}" role="button" aria-label="${NAMES[i.type]}, ${WALLS[i.wall].toLowerCase()} wall, ${show(i.at)} from the left corner"><polygon class="halo" points="${pts(i.wall, [[a, 0.14], [b, 0.14], [b, D], [a, D]])}" fill="var(--accent)" fill-opacity="${on ? 0.22 : 0}" stroke="var(--accent)" stroke-opacity="0" stroke-width="${2 * px}"/>${g}</g>`;
   });
   s += '</g>';
   const busy = wall => p.items.some(i => i.type === 'closet' && i.wall === wall);
@@ -727,7 +909,8 @@ svg.addEventListener('pointerdown', e => {
     brush = wall; drawPanel(); return;
   }
   if (tab === 'furniture') {
-    chosen = item?.dataset.p === undefined ? -1 : +item.dataset.p; note('');
+    if (item?.dataset.i !== undefined) { e.preventDefault(); goPage('windows', +item.dataset.i); return; }
+    chosen = item?.dataset.p === undefined ? -1 : +item.dataset.p; if (chosen >= 0) picked = -1; note('');
     if (chosen >= 0) { e.preventDefault(); svg.setPointerCapture(e.pointerId); const f = plan.furniture[chosen]; drag = { id: e.pointerId, before: plan, piece: chosen, off: [f.x - p[0], f.z - p[1]] }; }
     drawPanel(); onLook(); if (chosen >= 0) svg.querySelector(`.item[data-p="${chosen}"]`)?.focus({ preventScroll: true }); return;
   }
@@ -765,9 +948,10 @@ svg.addEventListener('pointermove', e => {
 });
 const drop = e => { if (!drag || e.pointerId !== drag.id) return; const b = drag.before; drag = null; commit(b); drawPanel(); };
 svg.addEventListener('pointerup', drop); svg.addEventListener('pointercancel', drop);
-svg.addEventListener('focusin', e => { const g = e.target.closest('.item'); if (!g || drag) return; if (g.dataset.p !== undefined) { if (+g.dataset.p !== chosen) { chosen = +g.dataset.p; drawPanel(); onLook(); } } else if (+g.dataset.i !== picked) { picked = +g.dataset.i; drawPanel(); } });
+svg.addEventListener('focusin', e => { const g = e.target.closest('.item'); if (!g || drag) return; if (g.dataset.p !== undefined) { if (+g.dataset.p !== chosen) { chosen = +g.dataset.p; drawPanel(); onLook(); } } else if (tab !== 'furniture' && +g.dataset.i !== picked) { picked = +g.dataset.i; drawPanel(); } });
 svg.addEventListener('keydown', e => {
   const g = e.target.closest('.item'); if (!g || tab === 'surfaces') return;
+  if (tab === 'furniture' && g.dataset.i !== undefined) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goPage('windows', +g.dataset.i); } return; }
   if (g.dataset.p !== undefined) {
     const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], s = (metric ? 0.05 : IN) * (e.shiftKey ? 6 : 1);
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeFurniture(); }
@@ -797,6 +981,7 @@ function drawFields() {
   const put = (id, v) => { const e = $(id); if (e) e.value = v; };
   for (const k of ['w', 'd', 'h']) put('room-' + k, show(plan[k]));
   if (i) { $('selName').textContent = NAMES[i.type]; for (const k of ['at', 'w', 'h', 'sill']) if (i[k] !== undefined) put('it-' + k, show(i[k])); put('it-wall', i.wall); if (i.trim !== undefined) put('it-trim', showSmall(i.trim)); if (i.hinge) put('it-hinge', i.hinge); }
+  $('toCover').hidden = i?.type !== 'window';
   const count = t => plan.items.filter(x => x.type === t).length;
   $('remove').disabled = !!i && i.type === 'window' && count('window') === 1;
   $('remove').title = $('remove').disabled ? 'The room needs one window for daylight' : '';
@@ -824,11 +1009,202 @@ function drawPieces(px) { // on the floor plan
       ${round ? `<ellipse rx="${w}" ry="${d}" fill="${fill}" ${line}/>` : `<rect x="${-w}" y="${-d}" width="${f.w}" height="${f.d}" rx="${2 * px}" fill="${fill}" ${KIT[f.kind].wall ? 'fill-opacity=".75"' : ''} ${line}/>`}${more}${text}</g>`;
   }).join('') + '</g>';
 }
+/* ---------- Pages of the Furniture tab ----------
+   "home" lists the groups and what is in the room. A group lists its pieces. "windows" holds the
+   window coverings, and each layer has a page below it. A chosen piece shows its own page on top. */
+const GROUPS = {
+  beds: { name: 'Beds', text: 'Bed frames with bedding', kinds: ['storagebed', 'bed'], icon: '<path d="M3 18V7M3 14h18v4M21 14v-1.500a3 3 0 0 0-3-3H10V14"/><circle cx="6.6" cy="11" r="1.7"/>' },
+  desks: { name: 'Desks and vanities', text: 'Desks, chairs and a vanity set', kinds: ['secretary', 'desk', 'chair', 'vanity', 'stool'], icon: '<path d="M3 8h18M5 8v11M19 8v11M12 8v5h7"/>' },
+  storage: { name: 'Storage and shelves', text: 'Nightstands, dressers, wall racks', kinds: ['shelfstand', 'nightstand', 'dresser', 'bookshelf', 'wallrack'], icon: '<rect x="4" y="4" width="16" height="15" rx="1"/><path d="M4 9h16M4 14h16M11 6.500h2M11 11.500h2M11 16.500h2"/>' },
+  soft: { name: 'Seating, rugs and lamps', text: 'Bean bag, rug, floor lamp', kinds: ['beanbag', 'rug', 'lamp'], icon: '<path d="M9 4h6l2.5 6h-11zM12 10v9M8.5 19.500h7"/>' }
+};
+const WINDOW_ICON = '<path d="M3 4h18M5 4c0 6-.5 10-2 15h4.500c1.5-5 2-9 2-15M19 4c0 6 .5 10 2 15h-4.500c-1.5-5-2-9-2-15"/>';
+const LAYER_PAGES = {
+  shade: { name: 'Shade or blind', icon: '<rect x="4" y="3.5" width="16" height="3" rx="1"/><path d="M5.5 6.500V15h13V6.500M12 15v3.5"/><circle cx="12" cy="19.5" r="1"/>', add: 'Roller, honeycomb, Roman, wood, blinds, shutters' },
+  drape: { name: 'Curtains', icon: WINDOW_ICON, add: 'Fabric panels on a rod' },
+  sheer: { name: 'Sheers', icon: '<path d="M3 4h18M5 4v16M9 4v16M12 4v16M15 4v16M19 4v16" stroke-dasharray="1.5 2.5"/>', add: 'A thin layer behind the curtains' },
+  top: { name: 'Valance', icon: '<path d="M3 4h18v7c-1.5 2-3 2-4.5 0-1.5 2-3 2-4.5 0-1.5 2-3 2-4.5 0C6 13 4.5 13 3 11z"/>', add: 'Covers the rod: gathered, scalloped or padded' },
+  rod: { name: 'Rod and hardware', icon: '<path d="M5 8h14M7.5 8v4M16.5 8v4"/><circle cx="3.5" cy="8" r="1.5"/><circle cx="20.5" cy="8" r="1.5"/>', add: '' }
+};
+let page = 'home', win = 0, built = '';
+const windowsOf = p => p.items.flatMap((i, k) => i.type === 'window' ? [k] : []);
+const currentWin = () => plan.items[picked]?.type === 'window' ? win = picked : plan.items[win]?.type === 'window' ? win : win = windowsOf(plan)[0];
+const coverOf = k => plan.items[k].cover || freshCover();
+let onWindow = () => {}; // the 3D view turns to the window when its page opens
+function goPage(to, k) {
+  if (tab !== 'furniture') tab = 'furniture';
+  chosen = -1; page = to; if (to.startsWith('windows')) { picked = k ?? currentWin(); win = picked; } else picked = -1;
+  note(''); drawPanel(); onLook(); if (to === 'windows') onWindow(win); $('side').scrollTop = Math.min($('side').scrollTop, $('furniture').offsetTop - 60);
+}
+const svgIcon = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const row = (attr, icon, name, text, more = '') => `<button class="go" ${attr}>${icon ? svgIcon(icon) : ''}<span><b>${name}</b><small>${text}</small></span>${more}<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`;
+function trail() { // the way back: [page, name] for each level above, then this page's name
+  const f = plan.furniture[chosen], [a, b] = page.split('/'), g = Object.entries(GROUPS).find(([, t]) => f && t.kinds.includes(f.kind));
+  if (f) return [['home', 'Furniture'], [g[0], g[1].name], [null, KIT[f.kind].name]];
+  if (a === 'windows') return [['home', 'Furniture'], ...(b ? [['windows', 'Window options'], [null, LAYER_PAGES[b].name]] : [[null, 'Window options']])];
+  return a === 'home' ? [] : [['home', 'Furniture'], [null, GROUPS[a].name]];
+}
+const inWords = v => metric ? +(v * 100).toFixed(1) + ' cm' : show(v).replace(/^0′ /, ''), percent = v => Math.round(v * 100) + '%';
+function summary(c, l) {
+  const d = c[l], low = t => t.toLowerCase();
+  if (l === 'rod') return `${RODS[d.kind]}, ${inWords(d.thick)} thick`;
+  if (!d.on) return LAYER_PAGES[l].add;
+  if (l === 'shade') return d.kind === 'shutters' ? `Shutters, ${d.cafe ? 'lower half' : 'full height'}` : `${SHADES[d.kind]}, ${percent(d.drop)} closed`;
+  if (l === 'drape') return `${FABRICS[d.fabric].name}, ${low(HEADINGS[d.heading])}, ${low(LENGTHS[d.len])}`;
+  if (l === 'sheer') return `${percent(d.close)} closed, ${low(LENGTHS[d.len])}`;
+  return `${COVER.top.kind[0][d.kind]}, ${inWords(d.high)} high`;
+}
+/* What each layer's page shows: groups of settings. A setting is [name, label, options].
+   The kind of control follows from COVER: a list, a slider, a switch or a color. */
+const clothPrint = (d, more = []) => ['Color and pattern', [['color', 'Color'], ['print', 'Pattern'], ...(d.print !== 'solid' ? [['ink', 'Pattern color'], ...(WHOLE.includes(d.print) ? [] : [['repeat', 'Pattern size'], ['across', 'Turn the pattern sideways']])] : []), ...more]];
+const lengthRows = d => [['len', ''], ...(d.len === 'own' ? [['drop', 'Rod to hem']] : [])];
+const TOOLS = {
+  shade: d => {
+    const slats = SLATTED.includes(d.kind), wide = d.kind === 'shutters' ? 'Louver width' : 'Slat width';
+    return [['Type', [['kind', '']]],
+      ['Position', [...(d.kind === 'shutters' ? [] : [['drop', d.kind === 'vertical' ? 'Closed' : 'Lowered']]), ...(d.kind === 'honeycomb' ? [['top', 'Open from the top']] : []), ...(slats ? [['tilt', 'Slat angle']] : []), ...(d.kind === 'vertical' ? [['stack', 'Opens']] : []), ['mount', 'Mounted']]],
+      ['Shape', [...(slats ? [['slat', wide]] : []), ...(d.kind === 'honeycomb' ? [['cell', 'Cell height']] : []), ...(d.kind === 'roman' ? [['fold', 'Folds']] : []), ...(['roman', 'woven'].includes(d.kind) ? [['foldWide', 'Fold height']] : []), ...(d.kind === 'roller' ? [['hem', 'Bottom edge'], ['box', 'Cover the roll']] : []), ...(d.kind === 'blinds' ? [['box', 'Deep top rail'], ['tape', 'Cloth tapes'], ...(d.tape ? [['tapeColor', 'Tape color', 'cloth']] : [])] : []), ...(d.kind === 'shutters' ? [['panels', 'Panels'], ['cafe', 'Only the lower half']] : [])]],
+      ...(slats ? [] : [['Light', [['veil', '']]]]), slats || d.kind === 'woven' ? ['Color', [['color', '', 'wood']]] : d.kind === 'honeycomb' ? ['Color', [['color', '']]] : clothPrint(d)];
+  },
+  drape: d => [['Position', [['close', 'Closed'], ['set', 'Panels']]], ['Length', lengthRows(d)], ['Top style', [['heading', '']]],
+    ['Folds', [['deep', 'Fold depth'], ['wide', 'Fold width'], ['relax', 'Relaxed folds']]], ['Fabric', [['fabric', '']]], clothPrint(d),
+    ['Trim', [['trim', ''], ...(d.trim !== 'none' ? [['trimWide', 'Trim width'], ['trimColor', 'Trim color']] : [])]],
+    ['Tiebacks', [['tie', ''], ...(d.tie !== 'none' ? [['tieAt', 'Height'], ['tieColor', 'Tieback color', d.tie === 'hook' ? 'metal' : 'cloth']] : [])]]],
+  sheer: d => [['Position', [['close', 'Closed']]], ['Length', lengthRows(d)], ['Folds', [['deep', 'Fold depth'], ['wide', 'Fold width']]], ['Fabric', [['thin', 'See-through']]], clothPrint(d)],
+  top: (d, c) => [['Style', [['kind', ''], ['high', 'Height']]], ['Fabric', [...(c.drape.on ? [['match', 'Match the curtains']] : [])]], ...(d.match && c.drape.on ? [] : [clothPrint(d)])],
+  rod: (d, c) => [['Rod', [['kind', ''], ...(d.kind === 'track' ? [] : [['thick', 'Thickness'], ['finial', 'Ends']])]], ['Placement', [['up', 'Above the window'], ['past', 'Past each side'], ['away', 'Out from the wall']]], ['Finish', [...(d.kind !== 'track' && c.drape.on && ['pinch', 'pencil'].includes(c.drape.heading) ? [['rings', 'Hang from rings']] : []), ['color', '', 'metal']]]]
+};
+const PERCENT = ['drop', 'top', 'close', 'relax', 'thin', 'tieAt'], isShare = (l, k) => PERCENT.includes(k) && COVER[l][k][1] <= 1;
+const asText = (l, k, v) => k === 'tilt' ? Math.round(v) + '°' : isShare(l, k) ? percent(v) : inWords(v);
+let prints = ''; // which colors the pattern pictures were drawn in
+function control(l, c, [k, label, list = 'cloth']) {
+  const s = COVER[l][k], id = `wc:${l}:${k}`, head = label ? `<h4>${label}</h4>` : '';
+  if (k === 'print') return `${head}<div class="prints" data-l="${l}" data-k="print">${Object.entries(PRINTS).map(([v, n]) => `<button data-v="${v}" title="${n}" aria-label="${n}"></button>`).join('')}</div>`;
+  if (typeof s === 'boolean') return `<label class="switch"><span>${label}</span><input type="checkbox" role="switch" id="${id}"></label>`;
+  if (typeof s === 'string') return `${head}<div id="${id}" data-paints="${list}"></div>`;
+  if (s.length === 3) return `<div class="dial"><label for="${id}">${label}</label><input class="num" id="${id}:num" aria-label="${label}, typed" autocomplete="off"><input type="range" id="${id}" min="${s[0]}" max="${s[1]}" step="any"></div>`;
+  return `${head}<div class="pick" data-l="${l}" data-k="${k}">${Object.entries(s[0]).map(([v, n]) => `<button data-v="${v}">${n.name || n}</button>`).join('')}</div>`;
+}
+function drawPages() {
+  const f = plan.furniture[chosen], path = trail(), [a, b] = page.split('/'), isWin = a === 'windows' && !f, k = isWin ? currentWin() : -1, c = isWin ? coverOf(k) : null;
+  if (b && b !== 'rod' && !c?.[b]?.on && isWin) { page = 'windows'; return drawPages(); }
+  $('crumbs').hidden = !path.length; $('crumbs').innerHTML = path.length ? `<button id="back" aria-label="Back to ${path.at(-2)[1]}"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><div><nav aria-label="Path">${path.slice(0, -1).map(([p, n]) => `<button data-page="${p}">${n}</button>`).join('<i>/</i>')}</nav><h2>${path.at(-1)[1]}</h2></div>` : '';
+  $('page').hidden = !!f; if (f) return;
+  const wins = windowsOf(plan), groups = b ? TOOLS[b](c[b], c) : [], key = JSON.stringify([page, k, metric, wins.map(w => plan.items[w].wall), a === 'home' ? plan.furniture.map(f => f.kind) : 0, isWin && !b ? c : groups, !!b]);
+  if (key !== built) {
+    built = key; prints = ''; const focus = document.activeElement?.closest?.('#page') && document.activeElement, seen = focus && (focus.id ? `[id="${focus.id}"]` : Object.entries(focus.dataset).map(([q, v]) => `[data-${q}="${v}"]`).join('')), group = focus?.closest('[data-k]')?.dataset.k;
+    let s = '';
+    if (a === 'home') {
+      const dressedUp = wins.filter(w => covered(plan.items[w].cover)).length;
+      s = `<div class="rows">${Object.entries(GROUPS).map(([g, t]) => row(`data-page="${g}"`, t.icon, t.name, t.text)).join('')}</div><h3>Windows</h3><div class="rows">${row('data-page="windows"', WINDOW_ICON, 'Window options', dressedUp ? `${dressedUp} of ${wins.length} covered` : 'Curtains, shades, blinds, rods')}</div>`
+        + `<h3>In this room</h3>${plan.furniture.length ? `<div class="rows slim">${plan.furniture.map((f, n) => row(`data-piece="${n}"`, '', KIT[f.kind].name, `${show(f.w)} wide`)).join('')}</div>` : '<p class="hush">Nothing yet. Open a group above to add the first piece.</p>'}`;
+    } else if (!isWin) s = `<div class="rows" id="kit">${GROUPS[a].kinds.map(q => { const t = KIT[q]; return `<button class="go" data-kind="${q}"><span><b>${t.name}</b><small>${t.size.slice(0, t.flat ? 2 : 3).map(v => metric ? Math.round(v * 2.54) : +v.toFixed(1)).join(' × ')} ${metric ? 'cm' : 'in'}${t.fixed ? '' : ', any size'}</small></span><em>Add</em></button>`; }).join('')}</div>`;
+    else if (!b) s = windowPage(k, c, wins);
+    else {
+      if (b === 'shade') s += '<p class="hush" id="shadeHint" hidden></p>';
+      s += groups.filter(g => g[1].length).map(([name, list]) => `<fieldset><legend>${name}</legend>${list.map(q => control(b, c, q)).join('')}</fieldset>`).join('') + '<p class="hush" id="facts"></p>' + (b === 'rod' ? '' : `<button id="dropLayer">Remove this layer</button>`);
+    }
+    $('page').innerHTML = s;
+    if (seen) $('page').querySelector((group && !focus.id ? `[data-k="${group}"] ` : '') + seen)?.focus({ preventScroll: true });
+  }
+  if (!b) return;
+  for (const [, list] of groups) for (const [q, , paints = 'cloth'] of list) {
+    const v = c[b][q], id = `wc:${b}:${q}`, s = COVER[b][q];
+    if (typeof s === 'boolean') $(id).checked = v; else if (typeof s === 'string') colorPart(id, paints, v);
+    else if (s.length === 3) { if (document.activeElement !== $(id) || !mixing) $(id).value = v; $(id + ':num').value = asText(b, q, v); $(id).setAttribute('aria-valuetext', asText(b, q, v)); }
+    else for (const e of $('page').querySelectorAll(`[data-l="${b}"][data-k="${q}"] button`)) e.setAttribute('aria-pressed', e.dataset.v === v);
+  }
+  const d = c[b]; if (d.print) { const now = d.color + d.ink; if (prints !== now && !mixing) { prints = now; for (const e of $('page').querySelectorAll('.prints button')) e.style.backgroundImage = `url(${swatch(e.dataset.v, d.color, d.ink === d.color ? '#ffffff' : d.ink)})`; } }
+  $('facts').textContent = facts(k, c, b);
+}
+// Useful numbers, and anything that hangs in the way
+function facts(k, c, b) {
+  const i = plan.items[k], h = hanging(plan, i, c), out = [];
+  if (b === 'drape' || b === 'sheer') {
+    const d = c[b], q = panelsOf(h, d, b === 'drape' ? d.set : 'pair', b === 'sheer' ? h.sheerRoom : undefined), full = (h.right - h.left) / q.length;
+    out.push(`Each panel is ${inWords(q[0].flat)} of flat cloth, ${(q[0].flat / full).toFixed(1)} times the width it covers.`, `The rod is ${show(h.rodY)} off the floor.`);
+  }
+  if (b === 'rod') out.push(`The rod is ${inWords(h.right - h.left)} long and ${show(h.rodY)} off the floor.`);
+  if (hangs(c)) {
+    const low = Math.min(...['drape', 'sheer'].filter(l => c[l].on).map(l => h.hem(c[l])), h.rodY), f = frame2(plan, i.wall), mid = (h.left + h.right) / 2;
+    const box = { x: f.o[0] + plan.w / 2 + f.u[0] * mid + f.n[0] * h.away / 2, z: f.o[1] + plan.d / 2 + f.u[1] * mid + f.n[1] * h.away / 2, w: h.right - h.left, d: h.away + c.drape.deep / 2, turn: i.wall % 2 ? 90 : 0 };
+    const piece = plan.furniture.find(g => !KIT[g.kind].flat && (g.up || 0) + g.h > Math.max(low, 0) + 0.03 && crosses(g, box, 0.02)), near = plan.items.find((o, n) => n !== k && o.wall === i.wall && o.at < h.right && o.at + o.w > h.left);
+    if (piece) out.push(`The ${KIT[piece.kind].name.toLowerCase()} stands where the cloth hangs.`); if (near) out.push(`The rod reaches over the ${near.type} beside it. Shorten it under Rod and hardware.`);
+  }
+  return out.join(' ');
+}
+const daylight = i => { const v = veilOf(plan, i); return v ? v.sky.reduce((a, b) => a + b, 0) / v.sky.length : 1; };
+function windowPage(k, c, wins) {
+  const i = plan.items[k];
+  return (wins.length > 1 ? `<div class="pick">${wins.map((w, n) => `<button data-win="${w}" aria-pressed="${w === k}">${WALLS[plan.items[w].wall]} wall${wins.filter(o => plan.items[o].wall === plan.items[w].wall).length > 1 ? ' ' + (n + 1) : ''}</button>`).join('')}</div>` : '')
+    + `<div class="rows">${['shade', 'drape', 'sheer', 'top', ...(hangs(c) ? ['rod'] : [])].map(l => row(`data-layer="${l}"`, LAYER_PAGES[l].icon, LAYER_PAGES[l].name, summary(c, l), l === 'rod' || c[l].on ? '' : '<em>Add</em>').replace('class="go"', `class="go${l === 'rod' || c[l].on ? ' on' : ''}"`)).join('')}</div>`
+    + (covered(c) ? `<div class="meter"><span>Daylight let in</span><b>${percent(daylight(i))}</b><i style="--v:${percent(daylight(i))}"></i></div><div class="pick">${wins.length > 1 ? '<button id="coverAll">Use on every window</button>' : ''}<button id="bare">Remove all</button></div>` : '')
+    + `<h3>Ready-made looks</h3><div class="looks">${LOOKS.map(([n], q) => `<button data-look="${q}">${facade(q)}<span>${n}</span></button>`).join('')}</div>`;
+}
+const facades = [];
+// A small drawing of a look, made from the same measures as the 3D view
+function facade(q) {
+  if (facades[q]) return facades[q];
+  const p = { w: 2.5, d: 3, h: 2.45 }, i = { type: 'window', wall: 0, at: 0.72, w: 1.06, h: 1.15, sill: 0.85 }, c = goodCover(LOOKS[q][1]), h = hanging(p, i, c), y = v => (p.h - v).toFixed(3), s = c.shade, id = `lk${q}`;
+  const paint = (d, n) => d.print === 'solid' ? ['', d.color] : [`<pattern id="${id + n}" width="${WHOLE.includes(d.print) ? 9 : d.repeat * 1.3}" height="${WHOLE.includes(d.print) ? h.rodY : d.repeat * 1.3}" y="${y(h.rodY)}" patternUnits="userSpaceOnUse"><image href="${swatch(d.print, d.color, d.ink)}" width="${WHOLE.includes(d.print) ? 9 : d.repeat * 1.3}" height="${WHOLE.includes(d.print) ? h.rodY : d.repeat * 1.3}" preserveAspectRatio="none"/></pattern>`, `url(#${id + n})`];
+  let o = `<rect width="2.5" height="2.45" fill="#c9d3d1"/><rect y="2.36" width="2.5" height=".09" fill="#a98562"/><rect x="${i.at}" y="${y(2)}" width="${i.w}" height="${i.h}" fill="#bfe0f2"/><path d="M${i.at} ${y(1.12)}h${i.w}V${y(0.85)}h-${i.w}z" fill="#a9c98f"/><rect x="${i.at}" y="${y(2)}" width="${i.w}" height="${i.h}" fill="none" stroke="#fff" stroke-width=".045"/>`;
+  if (s.on) {
+    const [defs, fill] = paint(s, 's'), top = 2 - (s.kind === 'honeycomb' ? s.top * s.drop * i.h : 0), low = 2 - i.h * s.drop; o += `${defs}<rect x="${i.at}" y="${y(top)}" width="${i.w}" height="${top - low}" fill="${fill}"/>`;
+    const gap = { blinds: 0.07, honeycomb: 0.05, roman: 0.18, woven: 0.045, shutters: 0.09 }[s.kind]; if (gap) for (let v = top - gap; v > low; v -= gap) o += `<path d="M${i.at} ${y(v)}h${i.w}" stroke="#0004" stroke-width=".014"/>`;
+    if (s.kind === 'shutters') o += `<path d="M${i.at} ${y(2)}h${i.w}v${i.h}h-${i.w}zM${i.at + i.w / 2} ${y(2)}v${i.h}" fill="none" stroke="${s.color}" stroke-width=".08"/><path d="M${i.at + i.w / 2} ${y(2)}v${i.h}" stroke="#0004" stroke-width=".012"/>`; if (s.tape) for (const u of [0.2, 0.8]) o += `<path d="M${i.at + i.w * u} ${y(top)}V${y(low)}" stroke="${s.tapeColor}" stroke-width=".04"/>`;
+  }
+  const cloth = (d, set, n, clear) => { const [defs, fill] = paint(d, n), low = Math.max(0.03, h.hem(d)); o += defs; for (const r of panelsOf(h, d, set)) {
+    const w = r.x1 - r.x0, out = r.side < 0 ? r.x0 : r.x1, dir = -r.side, ty = low + (h.rodY - low) * (d.tieAt || 0), tied = d.tie && d.tie !== 'none', edge = tied ? `L${out + dir * w} ${y(h.rodY)}Q${out + dir * w} ${y(ty + 0.25)} ${out + dir * 0.13} ${y(ty)}Q${out + dir * 0.3} ${y(ty - 0.3)} ${out + dir * 0.3} ${y(low)}` : `L${out + dir * w} ${y(h.rodY)}V${y(low)}`;
+    o += `<path d="M${out} ${y(h.rodY)}${edge}H${out}z" fill="${fill}" ${clear ? 'opacity=".62"' : ''}/>`; if (d.trim === 'hem') o += `<path d="M${out} ${y(low + d.trimWide / 2)}h${dir * (tied ? 0.3 : w)}" stroke="${d.trimColor}" stroke-width="${d.trimWide}"/>`;
+    for (let e = 0; e < r.n; e++) { const x = out + dir * (e + 0.5) * w / r.n; if (!tied) o += `<path d="M${x} ${y(h.rodY)}V${y(low)}" stroke="#0002" stroke-width="${w / r.n * 0.4}"/>`; } if (tied) o += `<path d="M${out - 0.01} ${y(ty)}h${dir * 0.16}" stroke="${d.tieColor}" stroke-width=".05"/>`;
+  } };
+  if (c.sheer.on) cloth(c.sheer, 'pair', 'e', true); if (c.drape.on) cloth(c.drape, c.drape.set, 'd');
+  if (hangs(c)) o += `<path d="M${h.left} ${y(h.rodY)}H${h.right}" stroke="${c.rod.color}" stroke-width=".045" stroke-linecap="round"/>`;
+  if (c.top.on) { const [defs, fill] = paint(c.top.match && c.drape.on ? c.drape : c.top, 't'); o += `${defs}<rect x="${h.left - 0.04}" y="${y(h.rodY + 0.04)}" width="${h.right - h.left + 0.08}" height="${c.top.high}" fill="${fill}" stroke="#0003" stroke-width=".015"/>`; }
+  return facades[q] = `<svg viewBox="0 0 2.5 2.45" aria-hidden="true">${o}</svg>`;
+}
+// Changes one setting of a layer on the current window
+const editCover = edit => change(p => { const i = p.items[currentWin()]; i.cover = goodCover(i.cover || {}); edit(i.cover); });
+function setCover(c, l, k, v) {
+  c[l][k] = v;
+  if (l === 'shade' && k === 'kind') { c.shade.slat = { blinds: 2, vertical: 3.5, shutters: 3.5 }[v] * IN || c.shade.slat; if (SLATTED.includes(v)) c.shade.drop = 1; const wood = ['woven', 'blinds'].includes(v), plain = [COVER.shade.color, '#b08a5b']; if (plain.includes(c.shade.color)) c.shade.color = wood ? '#b08a5b' : COVER.shade.color; }
+  if (l === 'drape' && k === 'heading' && ['pocket', 'grommet', 'tab'].includes(v) && c.rod.kind === 'track') c.rod.kind = 'round';
+  if (l === 'drape' && k === 'tie' && v !== 'none') c.drape.tieColor = v === 'hook' ? '#c2a052' : c.drape.color;
+}
+$('crumbs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; goPage(b.id === 'back' ? trail().at(-2)[0] === GROUPS[page]?.name ? page : trail().at(-2)[0] : b.dataset.page); });
+$('page').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset, l = page.split('/')[1];
+  if (d.page) goPage(d.page);
+  else if (d.piece) { chosen = +d.piece; picked = -1; drawPanel(); onLook(); }
+  else if (d.win) goPage('windows', +d.win);
+  else if (d.layer) { if (d.layer !== 'rod' && !coverOf(currentWin())[d.layer].on) editCover(c => { c[d.layer].on = true; }); goPage('windows/' + d.layer); }
+  else if (d.look) { const c = goodCover(LOOKS[+d.look][1]); change(p => { p.items[currentWin()].cover = c; }); note(`${LOOKS[+d.look][0]}. Open a layer to change it.`); }
+  else if (b.id === 'bare') change(p => { delete p.items[currentWin()].cover; });
+  else if (b.id === 'coverAll') { const c = coverOf(currentWin()); change(p => { for (const w of windowsOf(p)) p.items[w].cover = copy(c); }); note('Every window has these coverings now.'); }
+  else if (b.id === 'dropLayer') { editCover(c => { c[l].on = false; }); goPage('windows'); }
+  else if (d.v) { const g = b.closest('[data-k]').dataset; editCover(c => setCover(c, g.l, g.k, d.v)); }
+  else if (d.color) editCover(c => { const [, q, k] = b.closest('[id]').id.split(':'); c[q][k] = d.color; });
+});
+$('page').addEventListener('input', e => { // sliders show their effect while they move
+  if (e.target.type !== 'range') return; const [, l, k] = e.target.id.split(':');
+  mixing ??= plan; plan = copy(plan); const i = plan.items[currentWin()]; i.cover[l][k] = settle(l, k, +e.target.value); i.cover = goodCover(i.cover); drawPlan(); drawPages(); onPlan(false);
+});
+const settle = (l, k, v) => k === 'tilt' ? Math.round(v) : isShare(l, k) ? Math.round(v * 100) / 100 : metric ? Math.round(v * 200) / 200 : Math.round(v / IN * 8) / 8 * IN;
+$('page').addEventListener('change', e => {
+  const [g, l, k, num] = e.target.id.split(':'); if (g !== 'wc') return;
+  if (e.target.type === 'range') { const before = mixing || plan; mixing = null; commit(before); }
+  else if (e.target.type === 'checkbox') editCover(c => { c[l][k] = e.target.checked; });
+  else if (num === 'num') {
+    const old = coverOf(currentWin())[l][k], text = e.target.value; if (text === asText(l, k, old)) return; const share = isShare(l, k), v = share || k === 'tilt' ? parseFloat(text) / (share ? 100 : 1) : read(text, 0.1);
+    if (!Number.isFinite(v) || v === null) { note(share ? 'Type a percentage such as 40%.' : k === 'tilt' ? 'Type an angle such as 30.' : 'Type a size such as 4" or 4 1/2".', true); drawPanel(); return; }
+    editCover(c => { c[l][k] = v; }); const used = coverOf(currentWin())[l][k]; if (Math.abs(used - v) > 0.002) note(`The closest that works is ${asText(l, k, used)}.`, true); drawPanel();
+  }
+});
 let pieceShown = '';
 const gaps = f => { const [a, b] = reach(f); return { left: f.x - a, top: f.z - b }; };
 function drawFurniture() {
   if (tab !== 'furniture') return;
-  if (!$('kit').children.length) $('kit').innerHTML = Object.entries(KIT).map(([k, t]) => `<button data-kind="${k}">${t.name}</button>`).join('');
+  drawPages();
   const f = plan.furniture[chosen]; $('piece').hidden = !f; if (!f) { pieceShown = ''; return; }
   const k = KIT[f.kind], kind = [f.kind, metric, k.wall && f.turn % 180, f.levels?.length, f.mount].join();
   if (kind !== pieceShown) {
@@ -909,12 +1285,13 @@ function drawSurfaces() {
 }
 // Puts a color on whatever the part controls
 function paint(p, id, c) {
-  if (id.startsWith('fp')) p.furniture[chosen].colors[+id.slice(2)] = c;
+  if (id.startsWith('wc:')) { const [, l, k] = id.split(':'); p.items[currentWin()].cover[l][k] = c; }
+  else if (id.startsWith('fp')) p.furniture[chosen].colors[+id.slice(2)] = c;
   else if (id === 'ceilingPart') p.look.ceiling = c;
   else if (id === 'floorPart') p.look.floor[p.look.floor.kind] = c;
   else p.look.walls = p.look.walls.map((old, k) => brush < 0 || brush === k ? c : old);
 }
-$('tabs').addEventListener('click', e => { if (!e.target.id.startsWith('tab-')) return; tab = e.target.id.slice(4); picked = -1; chosen = -1; onLook(); note({ layout: 'Drag a wall, window, door or closet.', surfaces: 'Click a wall on the plan to paint only that one.', furniture: 'Drag pieces on the plan or in the room.' }[tab]); drawPanel(); });
+$('tabs').addEventListener('click', e => { if (!e.target.id.startsWith('tab-')) return; tab = e.target.id.slice(4); page = 'home'; picked = -1; chosen = -1; onLook(); note({ layout: 'Drag a wall, window, door or closet.', surfaces: 'Click a wall on the plan to paint only that one.', furniture: 'Drag pieces on the plan or in the room. Click a window to dress it.' }[tab]); drawPanel(); });
 $('tabs').addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.stopPropagation(); e.preventDefault(); const all = ['layout', 'surfaces', 'furniture'], t = $('tab-' + all[(all.indexOf(tab) + (e.key === 'ArrowLeft' ? 2 : 1)) % 3]); t.click(); t.focus(); } });
 $('surfaces').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
@@ -988,6 +1365,7 @@ $('side').addEventListener('click', e => {
   note(`There is no room for another ${type}. Make the room bigger or remove something.`, true);
 });
 $('remove').addEventListener('click', removeItem);
+$('toCover').addEventListener('click', () => goPage('windows', picked));
 $('undo').addEventListener('click', () => step(past, future));
 $('redo').addEventListener('click', () => step(future, past));
 $('reset').addEventListener('click', () => { picked = chosen = -1; const b = plan; plan = copy(SAMPLE); commit(b); note('This is the sample room. Undo brings yours back.'); });
@@ -1037,6 +1415,7 @@ function bounceLight({ w, d, h, holes, sunDir, SUN, SKY, colors, GRID, RAYS, ROU
     { o: [X, 0, Z], u: [-1, 0, 0], v: [0, 1, 0], n: [0, 0, -1], a: w, b: h }, { o: [-X, 0, Z], u: [0, 0, -1], v: [0, 1, 0], n: [1, 0, 0], a: d, b: h },
     { o: [-X, 0, Z], u: [1, 0, 0], v: [0, 0, -1], n: [0, 1, 0], a: w, b: d }, { o: [-X, h, -Z], u: [1, 0, 0], v: [0, 0, 1], n: [0, -1, 0], a: w, b: d }];
   F.forEach((f, i) => { f.c = colors[i]; f.holes = holes[i] || []; f.direct = new Float32Array(C); f.bounce = new Float32Array(C); f.glow = new Float32Array(C); });
+  const cell = (v, q, a, b) => Math.min(v.n - 1, (b - q.b0) / (q.b1 - q.b0) * v.n | 0) * v.n + Math.min(v.n - 1, (a - q.a0) / (q.a1 - q.a0) * v.n | 0); // the spot on a covered window
   // Follows one ray from inside the room and adds the light it finds to out
   function look(x, y, z, dx, dy, dz, out, sky) {
     for (let hop = 0; hop < 4; hop++) {
@@ -1047,7 +1426,7 @@ function bounceLight({ w, d, h, holes, sunDir, SUN, SKY, colors, GRID, RAYS, ROU
       else { b = y; if (t === tx) { f = F[dx > 0 ? 1 : 3]; a = dx > 0 ? z + Z : Z - z; } else { f = F[dz < 0 ? 0 : 2]; a = dz < 0 ? x + X : X - x; } }
       let q = null; for (const k of f.holes) if (a > k.a0 && a < k.a1 && b > k.b0 && b < k.b1) { q = k; break; }
       if (q) {
-        if (!q.mirror) { if (sky) { out[0] += SKY[0]; out[1] += SKY[1]; out[2] += SKY[2]; } return; }
+        if (!q.mirror) { if (sky) { const v = q.veil, L = v ? v.sky : SKY, g = v ? cell(v, q, a, b) * 3 : 0; out[0] += L[g]; out[1] += L[g + 1]; out[2] += L[g + 2]; } return; }
         if (t === tx) { x -= Math.sign(dx) * 1e-5; dx = -dx; } else { z -= Math.sign(dz) * 1e-5; dz = -dz; }
         continue;
       }
@@ -1062,7 +1441,7 @@ function bounceLight({ w, d, h, holes, sunDir, SUN, SKY, colors, GRID, RAYS, ROU
     const tx = sx > 0 ? (X - x) / sx : sx < 0 ? (-X - x) / sx : 1e9, tz = sz > 0 ? (Z - z) / sz : sz < 0 ? (-Z - z) / sz : 1e9, t = Math.min(tx, tz), b = y + sy * t;
     if (b > h) return 0;
     let f, a; if (t === tx) { f = F[sx > 0 ? 1 : 3]; a = sx > 0 ? z + sz * t + Z : Z - z - sz * t; } else { f = F[sz < 0 ? 0 : 2]; a = sz < 0 ? x + sx * t + X : X - x - sx * t; }
-    return f.holes.some(k => !k.mirror && a > k.a0 && a < k.a1 && b > k.b0 && b < k.b1) ? c : 0;
+    const q = f.holes.find(k => !k.mirror && a > k.a0 && a < k.a1 && b > k.b0 && b < k.b1); return q ? q.veil ? c * q.veil.sun[cell(q.veil, q, a, b)] : c : 0;
   }
   const dirs = [];
   for (let i = 0; i < RAYS; i++) { const r = Math.sqrt((i + 0.5) / RAYS), a = i * 2.399963; dirs.push([r * Math.cos(a), r * Math.sin(a), Math.sqrt(1 - r * r)]); }
@@ -1493,9 +1872,9 @@ hanger.userData.keep = true;
 /* ---------- Building the room from the plan ---------- */
 let lampKey = '', lampSets = null, roomKey = '';
 function build() {
-  const { w, d, h, items } = plan, key = JSON.stringify([w, d, h, items]);
+  const { w, d, h, items } = plan, key = JSON.stringify([w, d, h, items.map(({ cover, ...i }) => i)]);
   applyLook(); furnish(); drawRing();
-  if (key === roomKey) return; roomKey = key; // only the furniture or the paint changed
+  if (key === roomKey) { dress(); return; } roomKey = key; // only the furniture, the paint or the coverings changed
   for (const m of mirrorPool) m?.pane.removeFromParent();
   room.traverse(o => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); });
   scene.remove(room); room = new THREE.Group(); scene.add(room);
@@ -1564,17 +1943,18 @@ function build() {
   sun.position.copy(sunDir).multiplyScalar(12).add(V(0, h / 2, 0)); sun.target.position.set(0, h / 2, 0);
   Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 12 - R - 0.5, far: 12 + R + 0.5 }); sun.shadow.camera.updateProjectionMatrix();
 
-  const lampsNow = skyLights.slice(0, lamp).map(s => s.userData.wall).join();
+  const lampsNow = skyLights.slice(0, lamp).map(s => s.userData.wall).join() + '/' + windows[0].wall;
   if (lampsNow !== lampKey) {
     lampKey = lampsNow;
     skyLights.forEach((s, k) => { s.visible = k < lamp; });
     const now = skyLights.slice(0, lamp);
     const sets = lampSets = { thing: lights([sun, ...now, probe]), nook: lights([sun, probe]) };
     // Walls carry their bounced light in a map. A window gives no light to its own wall, and leaving it out avoids a bright line at its edges.
-    for (let k = 0; k < 6; k++) sets['face' + k] = lights([sun, ...now.filter(s => s.userData.wall !== k)]);
+    for (let k = 0; k < 6; k++) { sets['face' + k] = lights([sun, ...now.filter(s => s.userData.wall !== k)]); sets['cloth' + k] = lights([...(k === windows[0].wall ? [] : [sun]), ...now.filter(s => s.userData.wall !== k), probe]); }
     for (const [m, kind] of lit) { m.lightsNode = sets[kind]; m.needsUpdate = true; }
   }
   room.updateMatrixWorld(true);
+  dress();
 }
 function holesOf(p, wall) {
   return p.items.filter(i => i.wall === wall && i.type !== 'door').sort((a, b) => a.at - b.at)
@@ -2008,6 +2388,240 @@ function drawRing() {
   [[0, -d, 2 * w + t, t], [0, d, 2 * w + t, t], [-w, 0, t, 2 * d], [w, 0, t, 2 * d]].forEach(([x, z, a, b], i) => { ring.children[i].position.set(x, 0, z); ring.children[i].scale.set(a, 1, b); });
 }
 
+/* ---------- Window coverings in 3D ----------
+   Built in the wall's own space, like the walls: x along the wall, y up, z into the room.
+   Every window keeps its own cloth materials, so a new color only changes a few numbers. */
+const DOUBLE = THREE.DoubleSide, printTex = new Map(), clothPool = new Map();
+function texOf(name) {
+  let t = printTex.get(name); if (t) return t;
+  if (name === 'reeds') t = pixels(256, 256, (x, y, o) => { const row = Math.floor(y / 8), e = Math.abs(y % 8 - 3.5) / 3.5; o[0] = o[1] = o[2] = 255 * clamp(0.1 + 0.5 * noise(row * 7.3, Math.floor(x / 256 + 0.5) + 3) + 0.25 * noise(x / 22, row * 3.1) + (e > 0.8 ? 0.5 : 0) + (x % 64 < 3 ? 0.3 : 0), 0, 1); });
+  else t = new THREE.CanvasTexture(tileOf(name));
+  t.wrapS = t.wrapT = WHOLE.includes(name) ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; t.needsUpdate = true;
+  printTex.set(name, t); return t;
+}
+const calmGlow = uniform(1); // eases the glow of cloth when the camera opens up in a dim room
+function clothFor(slot, clear) {
+  const key = slot + clear; let c = clothPool.get(key); if (c) return c;
+  const n = v => uniform(v), u = { color: n(new THREE.Color()), ink: n(new THREE.Color()), edging: n(new THREE.Color()), repeat: n(1), across: n(0), whole: n(0), size: n(new THREE.Vector2(1, 1)), hem: n(0), edge: n(0), glow: n(0), direct: n(0), alpha: n(1), velvet: n(0), slub: n(0), rect: n(new THREE.Vector4()), sun: n(new THREE.Vector3(0, 1, 1)), sunny: n(0), cut: n(new THREE.Vector2(9, 1)), pleat: n(new THREE.Vector4(1, 0, 0, 0)) };
+  const m = mat({ side: DOUBLE, roughness: 0.95, transparent: clear }), at = uv(0), p = mix(at, at.yx, u.across).div(u.repeat), tile = texture(texOf('solid'), p), long = texture(texOf('none'), vec2(0.5, at.y.div(u.size.y)));
+  const facing = normalView.z.abs(), step = TSL.step;
+  let base = mix(u.color, u.ink, mix(tile.r, long.r, u.whole));
+  base = mix(base, u.edging, TSL.max(step(at.y, u.hem), step(u.size.x.sub(u.edge), at.x).mul(step(0.0001, u.edge))));
+  base = base.mul(mix(float(1), texture(roller, vec2(at.x.mul(1.4), at.y.mul(23))).r.mul(0.5).add(0.75).mul(texture(roller, vec2(at.x.mul(26), at.y.mul(1.7))).r.mul(0.4).add(0.8)), u.slub.mul(detail)));
+  base = base.add(TSL.luminance(base).oneMinus().pow(3).mul(0.09)); // a little fuzz on the threads, without which dark cloth turns black
+  m.colorNode = base.mul(mix(float(1), facing.oneMinus().pow(1.4).mul(1.4).add(0.68), u.velvet));
+  // Daylight that shines through the cloth, only where the opening is behind it. Sunlight arrives at a slant.
+  const L = TSL.positionLocal, box = (x, y, s) => TSL.smoothstep(u.rect.x.sub(s), u.rect.x.add(s), x).mul(TSL.smoothstep(u.rect.y.sub(s), u.rect.y.add(s), x).oneMinus()).mul(TSL.smoothstep(u.rect.z.sub(s), u.rect.z.add(s), y)).mul(TSL.smoothstep(u.rect.w.sub(s), u.rect.w.add(s), y).oneMinus());
+  const far = L.z.add(0.12).max(0), sunSpot = box(L.x.add(u.sun.x.div(u.sun.z).mul(far)), L.y.add(u.sun.y.div(u.sun.z).mul(far)), float(0.035)).mul(u.sunny);
+  const behind = mix(float(1), u.cut.y, TSL.smoothstep(u.cut.x.sub(0.09), u.cut.x.add(0.05), L.y)), crease = TSL.smoothstep(u.pleat.z, 1, u.pleat.y.sub(at.y).div(u.pleat.x).fract()).mul(u.pleat.w).oneMinus(), slant = TSL.normalLocal.z.abs().pow(0.6).mul(0.75).add(0.25);
+  m.emissiveNode = base.mul(vec3(...SKY).mul(0.5).mul(box(L.x, L.y, L.z.max(0).mul(0.9).add(0.02))).add(vec3(...SUN).mul(sunSpot).mul(0.22))).mul(u.glow).mul(behind).mul(slant).mul(crease).mul(calmGlow);
+  const t = at.mul(9); m.normalNode = bumpMap(texture(weave, t).r, detail.mul(0.4).mul(TSL.smoothstep(0.25, 0.8, TSL.fwidth(t.mul(32)).length()).oneMinus()));
+  if (clear) { m.opacityNode = u.alpha.oneMinus().pow(facing.max(0.22).reciprocal()).oneMinus(); const dot = TSL.screenCoordinate.floor(), a = dot.x.mod(2), b = dot.x.add(dot.y).mod(2); m.maskShadowNode = a.add(b.mul(2)).add(0.5).div(4).greaterThan(u.direct); } // thin cloth casts a shadow of fine dots, which blurs into a part of the sun
+  c = { m, u, tile, long, lamps: lit.at(-1) }; clothPool.set(key, c); return c;
+}
+// Sets the look of one layer. "size" is the flat cloth in meters. "cut" tells what hangs behind it.
+function clothMat(slot, d, { size, direct = 0, glow = 0, alpha = 1, velvet = 0, slub = 0, cut = [9, 1], pleat = [1, 0, 0, 0], pattern, ink, trim }, i) {
+  const c = clothFor(slot, alpha < 1), { u } = c, name = pattern || d.print || 'solid', sun = sunDir, f = frame2(plan, i.wall);
+  if (c.lamps[1] !== 'cloth' + i.wall || !c.m.lightsNode) { c.lamps[1] = 'cloth' + i.wall; c.m.lightsNode = lampSets[c.lamps[1]]; c.m.needsUpdate = true; } // the window behind it lights it only by shining through
+  c.tile.value = texOf(WHOLE.includes(name) ? 'solid' : name); c.long.value = texOf(WHOLE.includes(name) ? name : 'none'); // never the same picture in both, or the shader would join them for good
+  u.whole.value = +WHOLE.includes(name);
+  u.color.value.set(d.color); u.ink.value.set(ink || d.ink); u.repeat.value = d.repeat; u.across.value = +d.across; u.size.value.set(...size);
+  u.edging.value.set(trim?.trimColor || '#ffffff'); u.hem.value = trim && ['hem', 'both'].includes(trim.trim) ? trim.trimWide : 0; u.edge.value = trim && ['edge', 'both'].includes(trim.trim) ? trim.trimWide : 0;
+  u.glow.value = glow; u.direct.value = direct; u.alpha.value = alpha; u.velvet.value = velvet; u.slub.value = slub; u.cut.value.set(...cut); u.pleat.value.set(...pleat);
+  u.rect.value.set(i.at, i.at + i.w, i.sill, i.sill + i.h);
+  const out = -(sun.x * f.n[0] + sun.z * f.n[1]); u.sun.value.set(sun.x * f.u[0] + sun.z * f.u[1], sun.y, Math.max(0.05, out)); u.sunny.value = Math.max(0, out);
+  return c.m;
+}
+// A smooth sheet of cloth. at(s, t) gives [x, y, z, u, v] for s across and t down, both from 0 to 1.
+function sheet(cols, rows, at, crisp) {
+  const g = new THREE.BufferGeometry(), p = [], t = [], index = [];
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { const q = at(i / cols, j / rows); p.push(q[0], q[1], q[2]); t.push(q[3], q[4]); }
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, b = a + cols + 1; index.push(a, b, a + 1, b, b + 1, a + 1); }
+  g.setIndex(index); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2));
+  if (crisp) { const f = g.toNonIndexed(); f.computeVertexNormals(); return f; }
+  g.computeVertexNormals(); return g;
+}
+const ramp = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+// One curtain panel. o: top edge, hem height, middle of the folds, heading and tieback
+function curtain(q, o) {
+  const { n, flat, deep, side } = q, w = q.x1 - q.x0, dir = -side, outer = side < 0 ? q.x0 : q.x1, H = o.top - o.hem, seed = 20 + side * 7 + (o.seed || 0), relax = o.relax ?? 0.3, wave = w / n;
+  const tieY = o.tie ? Math.max(0, o.hem) + (o.top - Math.max(0, o.hem)) * o.tieAt : 0, waist = Math.max(0.075, Math.min(0.2, n * 0.014)) / w;
+  const wide = y => { if (!o.tie || waist > 0.8) return 1; if (y > tieY) return 1 - (1 - waist) * ((o.top - y) / (o.top - tieY)) ** 2.1; return waist + (Math.min(0.62, waist * 3.2) - waist) * (1 - Math.exp(-(tieY - y) * 3)); };
+  const rows = o.short ? 14 : 46, head = o.heading, first = (o.rod + 0.006) / (deep / 2);
+  const place = (e, t) => {
+    const low = o.scallop ? o.scallop * Math.abs(Math.sin(Math.PI * e * o.bays)) ** 0.7 : 0, len = H - (o.scallop ? o.scallop - low : 0), down = t * len; let y = o.top - down;
+    const loose = relax * Math.min(1, down / 0.7), phase = 2 * Math.PI * n * e + loose * (noise(e * n * 0.8 + seed, down * 1.1 + 3) - 0.5) * 3.4; let a = deep / 2 * (1 + loose * (noise(e * n * 0.55 + seed + 9, down * 0.8) - 0.5) * 0.9), wv = Math.sin(phase);
+    if (head === 'pocket') { const k = ramp(o.header, o.header + 0.3, down); a *= 0.12 + 0.88 * k; wv = wv * k + (1 - k) * Math.sin(phase * 3 + noise(e * 40, seed) * 3) * 1.1; }
+    else if (head === 'tab') a *= Math.min(1, first) + (1 - Math.min(1, first)) * ramp(0, 0.3, down);
+    else if (head === 'pencil') { const k = ramp(0.05, 0.3, down); a *= 0.3 + 0.7 * k; wv = wv * k + (1 - k) * Math.sin(phase * 4); }
+    else if (head === 'pinch') { const k = ramp(0.07, 0.4, down), pinch = 2 * ((1 + wv) / 2) ** 5 - 0.35; wv = wv * k + (1 - k) * pinch * 0.8; }
+    const W = wide(y), tight = o.tie ? ramp(1, waist + 0.02, W) * Math.exp(-(((y - tieY) / 0.35) ** 2)) : 0; a *= 1 - 0.6 * tight;
+    const curl = -Math.min(0.15, deep / wave * 0.13) * wave * W * Math.sin(2 * phase) * (head === 'pinch' || head === 'pocket' || head === 'pencil' ? ramp(0.05, 0.4, down) : 1);
+    let x = outer + dir * (e * w * W + curl), z = o.z + a * wv; if (o.tie) z += (Math.max(0.05, deep * 0.35) - o.z) * tight * 0.7;
+    if (head === 'pocket') z += (o.rod + 0.004) * Math.exp(-(((down - o.header) / (o.rod * 1.6 + 0.01)) ** 2)); // the rod fills the pocket
+    if (y < 0.006) { // spare length settles on the floor in soft heaps
+      const over = 0.006 - y, r = noise(e * n * 0.4 + seed, over * 3 + 5), flat = ramp(0, 0.09, over); y = 0.006 + Math.min(over, 0.05) * (0.2 + 0.5 * (0.5 + 0.5 * wv) + 0.5 * r) * Math.exp(-over * 4); z = o.z * (1 - flat * 0.2) + (z - o.z) * (1 - flat * 0.8) + over * (0.25 + 0.7 * r); x += dir * ((e - 0.5) * 0.45 + (r - 0.5) * 0.5) * over; }
+    return [x, y, Math.max(o.wall ?? 0.01, z), e * flat, H - down];
+  };
+  return { geo: sheet(Math.min(300, n * (o.short ? 10 : 16)), rows, (s, t) => place(s, t)), at: (e, down) => place(e, down / H), tieY, waist: wide(tieY) * w, outer, dir, slope: Math.PI * n * deep / w };
+}
+const star5 = new THREE.Shape(Array.from({ length: 10 }, (_, k) => { const r = k % 2 ? 0.45 : 1, a = k * Math.PI / 5 + Math.PI / 2; return new THREE.Vector2(r * Math.cos(a), r * Math.sin(a)); }));
+function coverWindow(slot, i) {
+  const c = i.cover, h = hanging(plan, i), g = new THREE.Group(), P = tools(), cloths = [], add2 = (m, geo, shadow = true) => cloths.push([m, geo, shadow]);
+  const hard = color => partMat('wood', color), steel = color => partMat('metal', color), s = c.shade; let cut = [9, 1];
+  if (s.on) cut = shadeOn(slot, i, s, P, add2);
+  const { rodY: R, r, away } = h, ringed = c.rod.rings && c.rod.kind !== 'track', track = c.rod.kind === 'track', rodM = steel(c.rod.color);
+  // Rods and brackets
+  const bar = (z, y, r, main) => {
+    const a = h.left - (track ? 0 : 0.02), b = h.right + (track ? 0 : 0.02);
+    if (track) { P.box(rodM, a, y - 0.012, z - 0.014, b, y + 0.012, z + 0.014, 0.002); }
+    else if (c.rod.kind === 'square') P.box(rodM, a, y - r, z - r, b, y + r, z + r, 0.002); else P.rod(rodM, [a, y, z], [b, y, z], r);
+    const n = b - a > 1.9 ? 3 : 2;
+    for (let k = 0; k < n; k++) { const x = a + 0.045 + (b - a - 0.09) * k / (n - 1); if (track && y > plan.h - 0.03) break; P.box(rodM, x - 0.014, y - 0.045, 0, x + 0.014, y + 0.03, 0.005, 0.002); P.rod(rodM, [x, y - r - 0.004, 0.003], [x, y - r - 0.004, z + r * 0.5], 0.005); if (!track) P.rod(rodM, [x - 0.006, y, z], [x + 0.006, y, z], r + 0.004); }
+    if (track || !main) return;
+    for (const [x, d] of [[a, -1], [b, 1]]) {
+      const k = r * 1.9, turn = list => P.put(rodM, new THREE.LatheGeometry(points(list), 28), x, y, z, 0, 0, -d * Math.PI / 2), f = c.rod.finial;
+      if (f === 'none') continue; if (f !== 'cap') turn([[0, 0], [r * 1.35, 0], [r * 1.35, r * 0.5], [r * 0.8, r * 0.8], [0, r * 0.8]]);
+      const mid = x + d * (r * 0.7 + k);
+      if (f === 'cap') turn([[0, -0.012], [r * 1.25, -0.012], [r * 1.25, r * 0.7], [r, r * 1.1], [0, r * 1.15]]);
+      else if (f === 'ball') P.put(rodM, new THREE.SphereGeometry(k, 28, 18), mid, y, z);
+      else if (f === 'square') P.put(rodM, new RoundedBoxGeometry(k * 1.7, k * 1.7, k * 1.7, 2, 0.003), mid, y, z);
+      else if (f === 'crystal') P.put(partMat('plastic', '#eaf4f8'), new THREE.IcosahedronGeometry(k * 1.15, 1), mid, y, z);
+      else if (f === 'spear') turn([[0, r * 0.8], [r * 0.7, r * 0.8], [r * 0.6, r * 1.6], [r * 1.5, r * 3], [r * 1.1, r * 5], [0, r * 8]]);
+      else { const e = new THREE.ExtrudeGeometry(star5, { depth: 0.3, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.14, bevelSegments: 2 }); e.translate(0, 0, -0.15); e.scale(k * 1.25, k * 1.25, k * 1.25); P.put(rodM, e, mid + d * k * 0.3, y, z); }
+    }
+  };
+  const loop = (x, y, z, R, tube, ry, m = rodM) => P.put(m, new THREE.TorusGeometry(R, tube, 8, 28), x, y, z, 0, ry);
+  if (c.sheer.on) {
+    const d = c.sheer, top = track ? R - 0.014 : R + 0.03, sr = c.drape.on ? 0.006 : r, z = h.sheerZ, y = c.drape.on ? R - 0.01 : R;
+    bar(z, y, sr, !c.drape.on);
+    const m = clothMat(slot + 'sheer', d, { size: [1, top - h.hem(d)], direct: 0.15 + 0.65 * d.thin, glow: 0.42 * (1 - d.thin * 0.6), alpha: 1 - d.thin * 0.9, slub: 0.15, cut }, i);
+    for (const q of panelsOf(h, d, 'pair', h.sheerRoom)) add2(m, curtain(q, { top, hem: h.hem(d), z, rod: sr, heading: track ? 'wave' : 'pocket', header: 0.03, relax: 0.3, seed: 4, wall: 0.006 }).geo);
+  }
+  if (c.drape.on) {
+    const d = c.drape, F = FABRICS[d.fabric], hd = d.heading; bar(away, R, r, true);
+    const top = track ? R - 0.014 : hd === 'grommet' ? R + r + 0.035 : hd === 'pocket' ? R + r + 0.028 : hd === 'tab' ? R - r - 0.03 : hd === 'wave' ? R - r - 0.012 : ringed ? R - r - 0.034 : R + r + 0.01, z = !track && !ringed && ['pinch', 'pencil'].includes(hd) ? away + r + d.deep / 2 : away;
+    const list = panelsOf(h, d, d.set), H = top - h.hem(d), tied = d.tie !== 'none' && list[0].x1 - list[0].x0 > 0.2;
+    const veil = c.sheer.on ? 0.65 : 1, m = clothMat(slot + 'drape', d, { size: [list[0].flat, H], direct: F.direct, glow: F.glow * veil, alpha: d.fabric === 'sheer' ? 0.55 : 1, velvet: +(d.fabric === 'velvet'), slub: { linen: 1, cotton: 0.3, sheer: 0.3 }[d.fabric] || 0, cut, trim: d }, i);
+    for (const q of list) {
+      const k = curtain(q, { top, hem: h.hem(d), z, rod: r, heading: hd, header: r + 0.028, relax: d.relax, tie: tied, tieAt: d.tieAt }); add2(m, k.geo);
+      const w = q.x1 - q.x0;
+      if (hd === 'grommet' && !track) for (let j = 1; j < 2 * q.n; j++) { const [x, , zz] = k.at(j / 2 / q.n, r + 0.035), up = (j % 2 ? -1 : 1) * k.slope * k.dir; loop(x, R, zz, r + 0.011, 0.0045, Math.atan2(-up, 1)); }
+      if (['pinch', 'pencil', 'wave'].includes(hd) && !track && (ringed || hd === 'wave')) for (let j = 0; j < q.n; j++) { const [x, y, zz] = k.at((j + 0.25) / q.n, 0); loop(x, R - 0.009, away, r + 0.012, 0.003, Math.PI / 2); P.rod(rodM, [x, R - r - 0.022, away], [x, y - 0.01, zz], 0.0015); }
+      if (hd === 'pinch') for (let j = 0; j < q.n; j++) { const [x, y, zz] = k.at((j + 0.25) / q.n, 0.085); P.put(m, new THREE.SphereGeometry(0.008, 10, 8).scale(1.3, 0.7, 0.7), x, y, zz); }
+      if (hd === 'tab') for (let j = 0; j < q.n; j++) { const [x, y, zz] = k.at((j + 0.25) / q.n, 0), b = r + 0.005, W = Math.min(0.028, w / q.n * 0.32);
+        add2(m, sheet(1, 22, (a, t) => { const v = t * 3 - 1, ang = clamp(v, 0, 1) * Math.PI, y1 = v < 0 ? R + v * (R - y + 0.012) : v > 1 ? R - (v - 1) * (R - y + 0.012) : R + b * Math.sin(ang), z1 = away + b * Math.cos(ang) + (v < 0 ? -v * (zz + 0.003 - away - b) : 0); return [x + (a - 0.5) * 2 * W, y1, z1, a * W * 2, H - 0.1 + t * 0.1]; })); }
+      if (tied) {
+        const tie = d.tieColor, y = k.tieY, a = k.waist / 2 + 0.012, x = k.outer + k.dir * k.waist / 2, zz = Math.max(0.05, d.deep * 0.35) * 0.7 + away * 0.3, b = Math.max(0.04, d.deep * 0.32), hook = k.outer - k.dir * 0.015;
+        if (d.tie === 'hook') { P.rod(steel(tie), [hook, y, 0], [hook, y, zz + b], 0.006); P.put(steel(tie), new THREE.TorusGeometry(a, 0.007, 10, 40, Math.PI * 0.55), hook + k.dir * a, y, zz + b * 0.6, Math.PI / 2, 0, k.dir > 0 ? Math.PI * 0.45 : 0); P.put(steel(tie), new THREE.CylinderGeometry(0.032, 0.036, 0.008, 36), hook, y, zz + b, Math.PI / 2); P.put(steel(tie), new THREE.CylinderGeometry(0.02, 0.02, 0.006, 24), hook, y, 0.003, Math.PI / 2); }
+        else {
+          const lean = v => 0.05 * Math.cos(v) * -k.dir; // the band rises towards the wall hook
+          if (d.tie === 'band') add2(partMat('shade', tie), sheet(48, 3, (u, t) => { const v = u * 2 * Math.PI; return [x + a * Math.cos(v), y + lean(v) + (0.5 - t) * 0.06, zz + b * Math.sin(v), u * 0.6, t * 0.06]; }));
+          else { const m = partMat('cloth', tie); for (const e of [0, 0.011]) P.put(m, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 24 }, (_, j) => { const v = j / 24 * 2 * Math.PI; return V(x + a * Math.cos(v), y + lean(v) + e, zz + b * Math.sin(v)); }), true), 60, 0.0055, 8, true));
+            P.rod(m, [x, y, zz + b + 0.006], [x, y - 0.07, zz + b + 0.01], 0.004); P.turned(m, x, y - 0.19, zz + b + 0.01, [[0, 0], [0.021, 0], [0.018, 0.07], [0.011, 0.094], [0.015, 0.108], [0.011, 0.122], [0, 0.126]], 20); }
+          P.put(rodM, new THREE.SphereGeometry(0.009, 14, 10), hook, y + 0.05, 0.01);
+        }
+      }
+    }
+  }
+  if (c.top.on) {
+    const t = c.top, d = t.match && c.drape.on ? { ...c.drape } : t, out = away + (c.drape.on ? c.drape.deep / 2 : 0) + 0.035, a = h.left - 0.04, b = h.right + 0.04, up = R + r + 0.03, fabric = t.match && c.drape.on ? c.drape.fabric : 'cotton', look = { size: [b - a, t.high], velvet: +(fabric === 'velvet'), slub: fabric === 'linen' ? 1 : 0.3, trim: t.match && c.drape.on && c.drape.trim !== 'none' ? { trim: 'hem', trimWide: Math.min(c.drape.trimWide, t.high * 0.3), trimColor: c.drape.trimColor } : null };
+    const m = clothMat(slot + 'top', d, { ...look, pattern: WHOLE.includes(d.print) ? 'solid' : d.print }, i);
+    if (t.kind === 'cornice') { // a padded box with cloth over it
+      const low = up - t.high, k = 0.022, puff = (s, t) => 0.012 * (1 - (2 * s - 1) ** 6) * (1 - (2 * t - 1) ** 6), face = (from, to, y0, y1, flip) => sheet(36, 12, (s, t) => { const q = puff(s, t), dx = to[0] - from[0], dz = to[1] - from[1], n = Math.hypot(dx, dz); return [from[0] + dx * s - dz / n * q * flip, y1 + (y0 - y1) * t, from[1] + dz * s + dx / n * q * flip, s * n, (1 - t) * (y1 - y0)]; });
+      for (const box of [[a, low, out - k + 0.004, b, up, out + k - 0.018], [a, low, 0.002, a + k, up, out], [b - k, low, 0.002, b, up, out], [a, up - k, 0.002, b, up, out]]) P.box(partMat('shade', d.color), ...box, 0.004);
+      add2(m, face([a, out + 0.005], [b, out + 0.005], low, up, 1)); add2(m, face([a - 0.001, 0.002], [a - 0.001, out + 0.005], low, up, 1)); add2(m, face([b + 0.001, out + 0.005], [b + 0.001, 0.002], low, up, 1));
+    } else {
+      const q = { side: -1, x0: a, x1: b, n: Math.round((b - a) / 0.085), flat: (b - a) * 1.9, deep: 0.042 }, z = out + 0.012;
+      if (!track) P.rod(rodM, [a, R, z - 0.006], [b, R, z - 0.006], 0.004);
+      add2(m, curtain(q, { top: R + 0.04, hem: R - t.high, z, rod: 0.007, heading: 'pocket', header: 0.036, relax: 0.25, seed: 2, short: true, scallop: t.kind === 'scalloped' ? t.high * 0.42 : 0, bays: Math.max(2, Math.round((b - a) / 0.55)) }).geo);
+      for (const x of [a, b]) add2(m, sheet(10, 10, (s, k) => [x + Math.sin(s * 15) * 0.006, R + 0.04 - k * (t.high + 0.04) * (t.kind === 'scalloped' ? 0.62 : 1), 0.004 + s * (z - 0.004), s * z * 1.4, t.high * (1 - k)])); // the ends turn back to the wall
+    }
+  }
+  for (const [m, list] of P.lists) { const o = new THREE.Mesh(mergeGeometries(list), m); o.castShadow = o.receiveShadow = true; g.add(o); }
+  for (const [m, geo, shadow] of cloths) { const o = new THREE.Mesh(geo, m); o.castShadow = shadow; o.receiveShadow = true; g.add(o); }
+  return g;
+}
+// Shades, blinds and shutters. Returns the height it reaches down to, and the light it lets through above that.
+function shadeOn(slot, i, s, P, add2) {
+  const inside = s.mount === 'inside', x0 = i.at + (inside ? 0.005 : -0.045), x1 = i.at + i.w + (inside ? -0.005 : 0.045), top = i.sill + i.h + (inside ? -0.003 : 0.06), low = i.sill + (inside ? 0.004 : -0.04), W = x1 - x0, H = top - low, z = inside ? -0.043 : 0.04, y1 = top - H * Math.max(0.06, s.drop);
+  const rail = partMat('wood', s.color), veil = { sheer: { direct: 0.3, glow: 0.4, alpha: 0.62 }, filter: { glow: 0.12 }, blackout: {} }[s.veil], cord = partMat('plastic', '#eceae4');
+  const cloth = (size, more) => clothMat(slot + 'shade', s, { size, slub: s.kind === 'roman' ? 0.8 : 0.1, ...veil, ...more }, i), through = (veil.direct || 0) + (veil.glow || 0);
+  if (s.kind === 'roller') {
+    const m = cloth([W, H]), a = s.hem === 'straight' ? 0 : Math.min(0.055, W * 0.05), n = Math.max(3, Math.round(W / 0.16)), dip = u => ({ straight: 0, scallop: Math.abs(Math.sin(Math.PI * n * u)) ** 0.6, wave: 0.5 - 0.5 * Math.cos(2 * Math.PI * n * u), point: 1 - Math.abs(2 * ((u * n) % 1) - 1) })[s.hem];
+    add2(m, sheet(a ? n * 12 : 1, 24, (u, t) => { const y = top - 0.02, end = y1 + a - a * dip(u); return [x0 + 0.012 + u * (W - 0.024), y + (end - y) * t, z, u * W, H * (1 - t * (y - end) / H)]; }));
+    P.box(rail, x0 + 0.012, y1 + a + 0.004, z - 0.005, x1 - 0.012, y1 + a + 0.024, z + 0.005, 0.004);
+    if (s.box) P.box(rail, x0, top - 0.072, z - 0.034, x1, top, z + 0.026, 0.008); else { P.rod(rail, [x0 + 0.01, top - 0.026, z - 0.02], [x1 - 0.01, top - 0.026, z - 0.02], 0.02 + 0.008 * (1 - s.drop)); for (const x of [x0, x1 - 0.008]) P.box(cord, x, top - 0.055, z - 0.045, x + 0.008, top, z + 0.01, 0.002); }
+    const cx = x1 - 0.02, cy = Math.max(low, top - H * 0.7); for (const e of [0, 0.014]) P.rod(cord, [cx, top - 0.05, z + 0.012 + e], [cx, cy, z + 0.012 + e], 0.0016); return [y1, through];
+  }
+  if (s.kind === 'honeycomb') {
+    const upper = top - 0.035 - (top - y1) * s.top, d = s.cell * 0.55, rows = clamp(Math.round((upper - y1) / s.cell), 2, 160) * 2, m = cloth([W, H], { pleat: [s.cell, upper - low, 0, 0.35] });
+    P.box(rail, x0, top - 0.035, z - 0.022, x1, top, z + 0.022, 0.004); if (s.top > 0.01) { P.box(rail, x0, upper, z - 0.016, x1, upper + 0.018, z + 0.016, 0.004); for (const u of [0.15, 0.85]) P.rod(cord, [x0 + W * u, upper, z], [x0 + W * u, top - 0.03, z], 0.0012); }
+    for (const e of [1, -1]) add2(m, sheet(1, rows, (u, t) => { const k = Math.round(t * rows), y = upper + (y1 + 0.02 - upper) * t; return [x0 + 0.002 + u * (W - 0.004), y, z + e * (k % 2 ? d : 0.001), u * W, y - low]; }, true), e > 0);
+    P.box(rail, x0, y1, z - 0.018, x1, y1 + 0.022, z + 0.018, 0.005); return [y1, through];
+  }
+  if (s.kind === 'roman' || s.kind === 'woven') {
+    const woven = s.kind === 'woven', style = woven ? 'flat' : s.fold, f = s.foldWide, pleat = [f, woven ? H : top - y1, style === 'hobbled' ? 0.3 : 0.93, style === 'relaxed' ? 0 : woven ? 0.2 : 0.5], dark = '#' + new THREE.Color(s.color).multiplyScalar(0.45).getHexString(), look = woven ? { pattern: 'reeds', ink: dark, slub: 0, glow: s.veil === 'blackout' ? 0 : 0.1 } : {}, m = cloth([W, H], { ...look, pleat }), under = clothMat(slot + 'fold', s, { size: [W, H], slub: woven ? 0 : 0.8, ...look, glow: s.veil === 'blackout' ? 0 : 0.035 }, i); if (woven) for (const u of [clothFor(slot + 'shade', s.veil === 'sheer').u, clothFor(slot + 'fold', false).u]) { u.repeat.value = 0.17; u.across.value = 0; }
+    const sag = style === 'relaxed' ? Math.min(0.11, W * 0.09) : 0, smile = u => sag * (1 - (2 * u - 1) ** 2), len = top - y1;
+    add2(m, sheet(sag ? 30 : 6, 90, (u, t) => { const down = t * len, k = (down / f) % 1; let out = 0; if (style === 'hobbled') out = 0.034 * Math.sin(Math.PI * Math.min(1, k * 0.62 + 0.38 * k * k)) ** 0.8 * (0.35 + 0.65 * k); else if (!woven) out = 0.004 * (1 - Math.min(1, Math.min(k, 1 - k) * f / 0.014)); return [x0 + u * W, top - down - smile(u) * t * t, z + out, u * W, (woven ? H : len + 0) - down]; }));
+    const spare = H - len, folds = Math.min(9, Math.ceil(spare / f)); // the raised cloth hangs in folds at the bottom
+    for (let j = 0; j < folds; j++) { const b = 0.007 + j * (woven ? 0.008 : 0.009), up = Math.min(f / 2, len * 0.8) * (1 - j * 0.04); add2(under, sheet(sag ? 30 : 4, 12, (u, t) => { const v = Math.min(1, t * 1.25), end = Math.max(0, (t - 0.8) / 0.2) * Math.PI; return [x0 + u * W, y1 - 0.004 - j * 0.004 - smile(u) * (1 - j * 0.03) + up * (1 - v) - 0.006 * Math.sin(end), z + 0.004 + b * Math.min(1, v * 3) - 0.004 * (1 - Math.cos(end)), u * W, up * (1 - v) + j * 0.11]; })); }
+    P.box(woven ? partMat('wood', s.color) : partMat('shade', s.color), x0, top - 0.03, z - 0.02, x1, top, z + 0.004, 0.003); return [y1, through];
+  }
+  const t = rad(s.tilt), wood = partMat('wood', s.color);
+  if (s.kind === 'blinds') {
+    const zc = inside ? -0.004 - s.slat / 2 - 0.002 : s.slat / 2 + 0.012, pitch = s.slat * 0.86, all = Math.floor((H - 0.07) / pitch), shown = Math.max(1, Math.round(all * s.drop)), thick = s.slat > 0.035 ? 0.0028 : 0.0012, pile = (all - shown) * (thick + 0.0008), start = top - 0.055;
+    P.box(wood, x0, top - (s.box ? 0.065 : 0.042), zc - s.slat / 2 + 0.004, x1, top, zc + s.slat / 2 + (s.box ? 0.006 : -0.004), 0.004);
+    const slat = (y, a) => { const g = new RoundedBoxGeometry(W - 0.012, thick, s.slat, 1, thick / 2.2), p = g.attributes.position, q = g.attributes.uv; for (let k = 0; k < p.count; k++) { const v = p.getZ(k) / s.slat * 2; q.setXY(k, v * 0.06 + y * 3.7, p.getX(k) / 1.2 + y * 9); p.setY(k, p.getY(k) + (1 - v * v) * s.slat * (s.slat > 0.035 ? 0.012 : 0.06)); } P.put(wood, g, (x0 + x1) / 2, y, zc, a); };
+    for (let k = 0; k < shown; k++) slat(start - pitch * (k + 0.4), t);
+    const end = start - pitch * (shown - 0.1); for (let k = 0; k < all - shown; k++) slat(end - k * (thick + 0.0008), 0);
+    const base = end - pile - 0.02; P.box(wood, x0 + 0.004, base, zc - s.slat * 0.45, x1 - 0.004, base + 0.015, zc + s.slat * 0.45, 0.004);
+    const n = W > 1.3 ? 3 : 2, hw = s.slat / 2 * Math.abs(Math.cos(t)) + 0.002; for (let k = 0; k < n; k++) { const x = x0 + W * (0.14 + 0.72 * k / (n - 1)); for (const e of [-1, 1]) if (s.tape) P.box(partMat('cloth', s.tapeColor), x - 0.016, base, zc + e * hw - 0.0008, x + 0.016, start + 0.01, zc + e * hw + 0.0008, 0.0005); else P.rod(cord, [x, base, zc + e * hw], [x, start + 0.01, zc + e * hw], 0.0011); }
+    P.rod(cord, [x0 + W * 0.06, top - 0.05, zc + s.slat / 2 + 0.006], [x0 + W * 0.06, top - Math.min(0.75, H * 0.6), zc + s.slat / 2 + 0.012], 0.004); return [base, 0.25];
+  }
+  if (s.kind === 'vertical') {
+    const zc = inside ? -0.004 - s.slat / 2 : s.slat / 2 + 0.012, a = rad(clamp(s.tilt * 1.2, -88, 88)), n = Math.max(3, Math.round(W / (s.slat * 0.84))), step = W / n, m = cloth([s.slat, H], { slub: 0, glow: 0.09, alpha: 1, direct: 0 }); P.box(wood, x0, top - 0.045, zc - 0.022, x1, top, zc + 0.022, 0.004);
+    const vane = (x, turn) => P.put(m, sheet(6, 1, (u, t) => [(u - 0.5) * s.slat, (0.5 - t) * (H - 0.07), 0.005 * (1 - (2 * u - 1) ** 2), u * s.slat, 0]), x, (top - 0.05 + low + 0.02) / 2, zc, 0, turn);
+    const run = (from, dir, count) => { const out = Math.round(count * s.drop), gap = 0.009; for (let k = 0; k < count; k++) { const parked = k >= out; vane(from + dir * (parked ? out * step * 0 + gap * (k - out + 0.5) : (count - out) * gap + (out ? (step * count - (count - out) * gap) / count * s.drop * (k + 0.5) * count / out : 0)), parked ? Math.PI / 2 : Math.PI / 2 - a); } };
+    if (s.stack === 'split') { run(x0, 1, Math.ceil(n / 2)); run(x1, -1, Math.floor(n / 2)); } else run(s.stack === 'left' ? x0 : x1, s.stack === 'left' ? 1 : -1, n); return [9, 1];
+  }
+  // Shutters: a frame, two or four panels, and louvers that turn together
+  const zc = inside ? -0.012 : 0.05, head = s.cafe ? low + H * 0.55 : top, e = 0.026, T = 0.014; for (const b of [[x0, low, x0 + e, head], [x1 - e, low, x1, head], [x0, head - e, x1, head], [x0, low, x1, low + e]]) P.box(wood, b[0], b[1], zc - 0.022, b[2], b[3], zc + 0.022, 0.003);
+  const n = Math.max(+s.panels, 1), pw = (W - 2 * e) / n;
+  for (let k = 0; k < n; k++) {
+    const a = x0 + e + k * pw + 0.0015, b = a + pw - 0.003, S = Math.min(0.045, pw * 0.18), y0 = low + e + 0.002, yt = head - e - 0.002, B = 0.075;
+    for (const q of [[a, y0, a + S, yt], [b - S, y0, b, yt], [a + S, y0, b - S, y0 + B], [a + S, yt - B, b - S, yt]]) P.box(wood, q[0], q[1], zc - T, q[2], q[3], zc + T, 0.003);
+    const room = yt - B - y0 - B, m = Math.max(1, Math.round(room / (s.slat * 0.88))), pitch = room / m;
+    for (let j = 0; j < m; j++) { const g = new THREE.CylinderGeometry(1, 1, b - a - 2 * S - 0.002, 18); g.rotateZ(Math.PI / 2); g.scale(1, 0.0055, s.slat / 2); g.computeVertexNormals(); P.put(wood, g, (a + b) / 2, y0 + B + pitch * (j + 0.5), zc, t); }
+    P.box(wood, (a + b) / 2 - 0.005, y0 + B + 0.02, zc + s.slat / 2 * Math.cos(t) + 0.002, (a + b) / 2 + 0.005, yt - B - 0.02, zc + s.slat / 2 * Math.cos(t) + 0.011, 0.002);
+    const x = k % 2 ? a + 0.012 : b - 0.012; P.put(wood, new THREE.SphereGeometry(0.009, 14, 10), x, (y0 + yt) / 2, zc + T + 0.008);
+  }
+  return [s.cafe ? 9 : low, 0.25];
+}
+const dressed = []; // for each window: { key, group, item }
+function dress() {
+  const wins = plan.items.flatMap((i, k) => i.type === 'window' ? [k] : []);
+  for (let n = 0; n < Math.max(dressed.length, wins.length); n++) {
+    const i = plan.items[wins[n]], key = i && covered(i.cover) ? JSON.stringify([i, plan.w, plan.d, plan.h, sunDir.toArray()]) : '', old = dressed[n];
+    if (i && skyLights[n]) { const L = lightOf(i), c = [0, 0, 0]; if (L) for (let k = 0; k < L.sky.length; k++) c[k % 3] += L.sky[k] / (VEIL * VEIL); skyLights[n].color.setRGB(...(L ? c : SKY).map(v => v / 6)); }
+    if (old && old.key === key) { old.item = wins[n]; continue; }
+    if (old?.group) { scene.remove(old.group); old.group.traverse(o => o.geometry?.dispose()); }
+    dressed[n] = { key, item: wins[n], group: null }; if (!key) continue;
+    const g = coverWindow('w' + n, i), f = frame2(plan, i.wall); g.matrixAutoUpdate = false;
+    g.matrix.makeBasis(V(f.u[0], 0, f.u[1]), V(0, 1, 0), V(f.n[0], 0, f.n[1])).setPosition(f.o[0], 0, f.o[1]);
+    scene.add(g); g.updateMatrixWorld(true); g.traverse(o => { o.layers.set(i.wall + 1); o.userData.window = n; }); dressed[n].group = g;
+  }
+}
+// The light that enters by a covered window, for each cell of its grid. Nothing is darker than a small leak,
+// because the room has no lamps yet and would turn black.
+function lightOf(i) {
+  if (!covered(i.cover)) return null;
+  const f = frame2(plan, i.wall), out = -(sunDir.x * f.n[0] + sunDir.z * f.n[1]), v = veilOf(plan, i, out > 0.05 ? sunDir.y / out : 0.9), sky = new Float32Array(v.sky.length);
+  for (let q = 0; q < v.sun.length; q++) for (let k = 0; k < 3; k++) { const t = v.sky[q * 3 + k]; sky[q * 3 + k] = SKY[k] * Math.max(0.07, t) + SUN[k] * Math.max(0, out) * Math.max(0, t - v.sun[q]) * 0.32; }
+  return { n: v.n, sky, sun: v.sun };
+}
+const lightHoles = wall => { const on = plan.items.filter(i => i.wall === wall && i.type !== 'door').sort((a, b) => a.at - b.at); return holesOf(plan, wall).map((q, k) => on[k].type === 'window' ? { ...q, veil: lightOf(on[k]) } : q); };
+
 /* ---------- Bounced light, worked out in a separate thread ---------- */
 let worker = null, working = false, queued = null;
 try {
@@ -2026,7 +2640,7 @@ async function relight(fine) {
   while (queued) {
     const { fine } = queued; queued = null;
     const { w, d, h } = plan, colors = applyLook();
-    const r = await runBounce({ w, d, h, holes: [0, 1, 2, 3].map(k => holesOf(plan, k)), sunDir: sunDir.toArray(), SUN, SKY, GRID,
+    const r = await runBounce({ w, d, h, holes: [0, 1, 2, 3].map(lightHoles), sunDir: sunDir.toArray(), SUN, SKY, GRID,
       solids: plan.furniture.flatMap((f, k) => (standing[k]?.solid || []).map(b => f.flip ? [-b[3], b[1], b[2], -b[0], ...b.slice(4)] : b).map(b => f.up ? [b[0], b[1] + f.up, b[2], b[3], b[4] + f.up, b[5]] : b).map(b => ({ x: f.x - w / 2, z: f.z - d / 2, c: Math.cos(rad(f.turn)), s: Math.sin(rad(f.turn)), b }))), FINE, SHADE: fine ? 360 : 40,
       colors, RAYS: fine ? 360 : 60, ROUNDS: fine ? 5 : 4 });
     r.maps.forEach((m, k) => { const t = faceMats[k].lightMap; for (let i = 0; i < m.length; i++) t.image.data[i] = THREE.DataUtils.toHalfFloat(m[i]); t.needsUpdate = true; });
@@ -2034,7 +2648,7 @@ async function relight(fine) {
     r.probe.forEach((c, k) => probe.sh.coefficients[k].set(...c));
     haze.value.setRGB(...r.probe[0].map(c => c * 0.2821));
     // Like a camera, open up in a dark room and close down in a bright one
-    renderer.toneMappingExposure = clamp(2.2 / r.soft, 0.7, 1.75);
+    renderer.toneMappingExposure = clamp(2.2 / r.soft, 0.7, plan.items.some(i => i.cover) ? 2.2 : 1.75); calmGlow.value = Math.min(1, 1.05 / renderer.toneMappingExposure);
     if (fine && !queued) shine();
     wake();
   }
@@ -2236,6 +2850,12 @@ function pieceAt(e) {
   doorAt(e); const hit = ray.intersectObjects(standing.flatMap(s => s.group.children), false)[0], pane = ray.intersectObjects(closetDoors.map(d => d.pane), false)[0];
   return hit && !(pane && pane.distance < hit.distance) ? { k: hit.object.userData.piece, at: hit.point } : null;
 }
+// The window under the pointer: its glass, or what hangs on it
+function windowAt(e, most = Infinity) {
+  aimRay(e); const hit = ray.intersectObjects(dressed.flatMap(q => q.group ? q.group.children : []), false)[0], t = pointAt(e); if (hit && hit.distance < Math.min(most, t && t.k >= 0 ? t.at.distanceTo(ray.ray.origin) : Infinity) + 0.2) return dressed[hit.object.userData.window].item;
+  if (!t || t.k >= 0) return -1; const w = onWall(e), f = frame2(plan, w.turn / 90), a = (w.x - plan.w / 2 - f.o[0]) * f.u[0] + (w.z - plan.d / 2 - f.o[1]) * f.u[1];
+  return plan.items.findIndex(i => i.type === 'window' && i.wall * 90 === w.turn && a > i.at && a < i.at + i.w && w.up > i.sill && w.up < i.sill + i.h);
+}
 function onLevel(e, y) { // where the pointer meets a level plane at height y, in room coordinates
   doorAt(e); const { origin: o, direction: v } = ray.ray, t = (y - o.y) / v.y; if (!(t > 0) || t > 30) return null;
   return [o.x + v.x * t + plan.w / 2, o.z + v.z * t + plan.d / 2];
@@ -2271,7 +2891,7 @@ canvas.addEventListener('pointerdown', e => { $('hint').hidden = true; fingers.s
 });
 canvas.addEventListener('pointermove', e => {
   const was = fingers.get(e.pointerId);
-  if (!was) { if (e.pointerType === 'mouse') canvas.classList.toggle('door', doorAt(e) !== undefined || !!pieceAt(e)); return; }
+  if (!was) { if (e.pointerType === 'mouse') canvas.classList.toggle('door', doorAt(e) !== undefined || !!pieceAt(e) || windowAt(e) >= 0); return; }
   const dx = e.clientX - was[0], dy = e.clientY - was[1]; moved += Math.abs(dx) + Math.abs(dy);
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
   if (carry) {
@@ -2297,7 +2917,7 @@ const lift = e => { if (!fingers.delete(e.pointerId)) return; canvas.classList.r
       const p = pointAt(e); if (!p) return; spot = p.at; picked = -1; faced = -2; chosen = p.k; if (p.k >= 0) tab = 'furniture'; else face();
       note(p.k >= 0 ? 'Orbiting around this piece. Switch to Pan to move it.' : ''); drawPanel(); drawRing(); wake(); return;
     }
-    const hit = pieceAt(e); if (hit) { tab = 'furniture'; picked = -1; chosen = hit.k; note('Drag to move it.'); drawPanel(); drawRing(); wake(); return; } const d = doorAt(e); if (d !== undefined) slideDoor(d); } };
+    const hit = pieceAt(e), over = windowAt(e); if (over >= 0) { goPage('windows', over); return; } if (hit) { tab = 'furniture'; picked = -1; chosen = hit.k; note('Drag to move it.'); drawPanel(); drawRing(); wake(); return; } const d = doorAt(e); if (d !== undefined) slideDoor(d); } };
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
 canvas.addEventListener('wheel', e => { e.preventDefault(); trip = null; zoom(-Math.sign(e.deltaY) * Math.min(0.25, Math.abs(e.deltaY) * 0.002)); wake(); }, { passive: false });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -2329,10 +2949,11 @@ setLevel(first);
 onPlan = done => { stale = true; wake(); if (done) build(), stale = false; relight(done); };
 onLook = () => { drawRing(); wake(); };
 onOpen = () => goTo('room', true);
+onWindow = k => { const m = middle(plan.items[k]); if (!onScreen(V(m.x, m.y, m.z))) goTo('window'); };
 relight(true);
 await pause();
 $('wait').classList.add('done');
-window.room = { goTo, setLevel, slideDoor, renderer, place: (x, z, y, a, b) => { trip = null; pos.set(x, y, z); yaw = a; pitch = b; wake(); }, state: () => ({ mode, chosen, target: target()?.toArray(), layers: camera.layers.mask, moving: !!trip || !!press, plan, design, pos: pos.toArray(), yaw, pitch, working, exposure: renderer.toneMappingExposure, past: past.length, doors: closetDoors.map(d => d.g.position.x) }) }; // for testing
+window.room = { goTo, setLevel, slideDoor, renderer, place: (x, z, y, a, b) => { trip = null; pos.set(x, y, z); yaw = a; pitch = b; wake(); }, cover: c => change(p => { p.items[currentWin()].cover = c; }), state: () => ({ mode, chosen, target: target()?.toArray(), layers: camera.layers.mask, moving: !!trip || !!press, plan, design, pos: pos.toArray(), yaw, pitch, working, exposure: renderer.toneMappingExposure, past: past.length, doors: closetDoors.map(d => d.g.position.x) }) }; // for testing
 }
 </script>
 </body>

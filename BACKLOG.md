@@ -15,3 +15,5 @@ For later:
 - Compass direction, so that the sun comes from the right side of the room
 - Opening drawers, doors and the secretary's writing flap
 - Ceiling fan: a choice of light fixtures, moving it, and turning it on
+- Room lamps that give light. Today a room with every window covered keeps a small amount of daylight.
+- Window coverings: motor and cord choices, tab and grommet spacing, curved bay rods, uploading a fabric photo
