@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bedroom designer sample room</title>
-<meta name="claude:search" content="A 3D bedroom planner that runs in the browser. Drag walls, windows, doors and mirrored closets on a floor plan, or type exact sizes in feet or meters, and the realistic 3D room beside it follows. Walk around, slide the closet doors, choose wood, carpet or tile floors, paint the walls and ceiling, add and arrange furniture such as beds and desks, set the level of realism, and save each room as a named design. Also known as a room planner, floor plan editor or interior design viewer.">
+<meta name="claude:search" content="A 3D bedroom planner that runs in the browser. Drag walls, windows, doors and mirrored closets on a floor plan, or type exact sizes in feet or meters, and the realistic 3D room beside it follows. Walk around, slide the closet doors, choose wood, carpet or tile floors, paint the walls and ceiling, add and arrange furniture such as beds, desks and wall shelves, set the level of realism, and save each room as a named design. Also known as a room planner, floor plan editor or interior design viewer.">
 <style>
 :root{color-scheme:light dark;--panel:light-dark(#fbfcfb,#1a2122);--float:light-dark(#fffffff0,#1d2425ee);--ink:light-dark(#1c2627,#eef3f2);--soft:light-dark(#526061,#a9b8b7);--line:light-dark(#d0dad8,#3b4748);--accent:light-dark(#1f6f6b,#7fd1c8);--onaccent:light-dark(#fff,#10201f);--floor:light-dark(#efe3d2,#3a3229);--glass:light-dark(#5aa3c4,#8fd0ea);--warn:light-dark(#9a3412,#ffb59a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -147,6 +147,11 @@ button.main{background:var(--accent);border-color:var(--accent);color:var(--onac
       <div class="pick"><button id="turn">Turn 90°</button><button id="copy">Copy</button><button id="takeout">Remove</button><button id="flip" hidden></button></div>
       <div class="pick" id="sizes"></div>
       <div id="pieceFields" class="three"></div>
+      <div id="shelfPart" hidden>
+        <h3>Support</h3><div class="pick" id="mounts"></div>
+        <div class="row" style="margin:14px 0 6px"><h3 style="margin:0;flex:1">Shelves, height from the floor</h3><button id="lessShelf" aria-label="Remove a shelf">−</button><output id="shelfCount"></output><button id="moreShelf" aria-label="Add a shelf">+</button></div>
+        <div id="shelfFields" class="three"></div>
+      </div>
       <div id="pieceColors"></div>
     </section>
   </div>
@@ -324,6 +329,9 @@ const KIT = {
   vanity: { name: 'Vanity', size: [31.5, 15.75, 56.1], fixed: true, brings: 'stool', parts: [['Finish', 'wood', '#f3f2ee']] },
   stool: { name: 'Vanity stool', size: [14.56, 11, 16.93], fixed: true, parts: [['Finish', 'wood', '#f3f2ee'], ['Seat', 'cloth', '#ddd3c0']] },
   shelfstand: { name: 'Nightstand with shelves', size: [18, 14, 26], min: [12, 10, 18], max: [30, 20, 36], parts: [['Finish', 'wood', '#f3f2ee']] },
+  // Hangs on a wall. h is the height of the rails, up is how far they start above the floor, and levels
+  // are the heights of the shelves above the bottom of the rails.
+  wallrack: { name: 'Wall rack shelves', size: [36, 10, 40], min: [12, 4, 6], max: [120, 24, 96], wall: true, up: 42, levels: [2, 15, 28], parts: [['Shelves', 'wood', '#f3f2ee'], ['Rails and brackets', 'wood', '#2f3133']] },
   bed: { name: 'Plain bed', size: [41, 80, 42], min: [30, 60, 20], max: [84, 90, 70], parts: [['Frame', 'wood', '#b58d63'], ['Bedding', 'cloth', '#5f7f95']], sizes: { Twin: [41, 80], Full: [57, 80], Queen: [63, 85] } },
   nightstand: { name: 'Nightstand with drawers', size: [20, 16, 24], min: [12, 10, 14], max: [36, 26, 36], parts: [['Finish', 'wood', '#b58d63']] },
   dresser: { name: 'Dresser', size: [54, 19, 33], min: [24, 14, 24], max: [80, 28, 60], parts: [['Finish', 'wood', '#efece4']] },
@@ -334,9 +342,17 @@ const KIT = {
   lamp: { name: 'Floor lamp', size: [16, 16, 60], min: [10, 10, 36], max: [26, 26, 80], parts: [['Stand', 'wood', '#2f3133'], ['Shade', 'cloth', '#ece4d4']] },
   rug: { name: 'Rug', size: [60, 84, 0.5], min: [20, 20, 0.5], max: [180, 180, 0.5], flat: true, parts: [['Middle', 'cloth', '#ddd3c0'], ['Border', 'cloth', '#50688a']] }
 };
+// What holds up wall shelves: the name in the list, its color part, and how much room the lowest shelf needs below it
+const MOUNTS = {
+  rails: { name: 'Wall rails', part: ['Rails and brackets', 'wood', '#2f3133'], low: 1.5 },
+  metal: { name: 'L-brackets, exposed metal', part: ['Metal brackets', 'metal', '#c0c3c5'], low: 5 },
+  covered: { name: 'L-brackets, covered', part: ['Bracket covers', 'wood', '#f3f2ee'], low: 5 }
+};
+const partsOf = f => KIT[f.kind].wall ? [KIT[f.kind].parts[0], MOUNTS[f.mount].part] : KIT[f.kind].parts;
 for (const k of Object.values(KIT)) if (k.fixed) k.min = k.max = k.size; // real products come in one size
 const isBed = f => f.kind === 'bed' || f.kind === 'storagebed';
 PAINTS.wood = [['Oak', '#b58d63'], ['Golden oak', '#c4843f'], ['Pale birch', '#d9bd94'], ['Walnut', '#6d4a33'], ['White', '#efece4'], ['Gray', '#9b9c9a'], ['Black', '#2f3133'], ['Navy', '#2c3e5a'], ['Sage', '#8fa38a']];
+PAINTS.metal = [['Steel', '#c0c3c5'], ['White', '#f0efeb'], ['Black', '#2b2d2f'], ['Brass', '#c2a052'], ['Bronze', '#6b4f3a'], ['Copper', '#b87350']];
 PAINTS.cloth = [['Dusty blue', '#5f7f95'], ['White', '#efede7'], ['Cream', '#ddd3c0'], ['Charcoal', '#4b4d50'], ['Denim', '#50688a'], ['Sage', '#93a68b'], ['Blush', '#e6c3be'], ['Coral', '#dd8468'], ['Mustard', '#d3a13f'], ['Lilac', '#b3a3cb'], ['Forest', '#48614e'], ['Black', '#2b2c2e']];
 const MOST = 24, WALLGAP = 0.018; // pieces stand clear of the baseboard
 let chosen = -1;
@@ -345,16 +361,33 @@ function goodFurniture(list, p) {
   return (Array.isArray(list) ? list : []).filter(f => f && Object.hasOwn(KIT, f.kind) && ['x', 'z', 'w', 'd', 'h', 'turn'].every(k => Number.isFinite(f[k]))).slice(0, MOST).map(f => {
     const k = KIT[f.kind], g = { kind: f.kind, x: f.x, z: f.z, turn: ((f.turn % 360) + 360) % 360, colors: k.parts.map((c, n) => hexColor(f.colors?.[n]) ? f.colors[n] : c[2]) }; if (k.flip) g.flip = !!f.flip;
     ['w', 'd', 'h'].forEach((s, n) => { g[s] = clamp(f[s], k.min[n] * IN, k.max[n] * IN); });
-    g.h = Math.min(g.h, p.h - 0.02); return keepIn(p, g);
+    g.h = Math.min(g.h, p.h - 0.02);
+    if (k.wall) {
+      g.turn = Math.round(g.turn / 90) % 4 * 90; g.up = clamp(Number.isFinite(f.up) ? f.up : k.up * IN, 0, p.h - 0.02 - g.h);
+      g.mount = Object.hasOwn(MOUNTS, f.mount) ? f.mount : 'rails';
+      const good = Array.isArray(f.levels) && f.levels.length && f.levels.every(Number.isFinite); g.levels = goodLevels(good ? f.levels : k.levels.map(v => v * IN), g.h, lowest(g));
+    }
+    return keepIn(p, g);
   });
 }
+// Shelves from low to high, at least 4 inches apart, and inside the length of the rails
+const APART = 4 * IN, lowest = f => MOUNTS[f.mount].low * IN, maxShelves = (h, low) => clamp(Math.floor((h - low - 0.5 * IN) / APART + 1e-6) + 1, 1, 12);
+function goodLevels(list, h, low) {
+  const v = [...list].sort((a, b) => a - b).slice(0, maxShelves(h, low)), top = h - 0.5 * IN;
+  for (let i = 0; i < v.length; i++) v[i] = Math.max(v[i], i ? v[i - 1] + APART : low);
+  for (let i = v.length - 1; i >= 0; i--) v[i] = Math.min(v[i], i < v.length - 1 ? v[i + 1] - APART : top);
+  return v;
+}
+function spread(n, h, low) { const a = Math.ceil(low / IN) * IN, b = Math.max(a, h - 12 * IN); return goodLevels(Array.from({ length: n }, (_, i) => n > 1 ? Math.round((a + (Math.max(b, a + APART * (n - 1)) - a) * i / (n - 1)) / IN) * IN : a), h, low); }
 // Half the width and length that a piece takes up on the plan, once turned
 const reach = f => { const c = Math.abs(Math.cos(rad(f.turn))), s = Math.abs(Math.sin(rad(f.turn))); return [(c * f.w + s * f.d) / 2, (s * f.w + c * f.d) / 2]; };
+const gapOf = f => KIT[f.kind].flat || KIT[f.kind].wall ? 0 : WALLGAP;
 function keepIn(p, f) {
-  const [a, b] = reach(f), g = KIT[f.kind].flat ? 0 : WALLGAP, mid = (v, r, L) => 2 * (r + g) > L ? L / 2 : clamp(v, r + g, L - r - g);
+  if (KIT[f.kind].wall) { if (f.turn % 180) f.x = f.turn === 90 ? p.w : 0; else f.z = f.turn ? p.d : 0; } // back against its wall
+  const [a, b] = reach(f), g = gapOf(f), mid = (v, r, L) => 2 * (r + g) > L ? L / 2 : clamp(v, r + g, L - r - g);
   f.x = mid(f.x, a, p.w); f.z = mid(f.z, b, p.d); return f;
 }
-const fitsRoom = (p, f) => { const [a, b] = reach(f), g = KIT[f.kind].flat ? 0 : WALLGAP; return 2 * (a + g) <= p.w + 1e-6 && 2 * (b + g) <= p.d + 1e-6; };
+const fitsRoom = (p, f) => { const [a, b] = reach(f), g = gapOf(f); return 2 * (a + g) <= p.w + 1e-6 && 2 * (b + g) <= p.d + 1e-6; };
 const corners = f => { const c = Math.cos(rad(f.turn)), s = Math.sin(rad(f.turn)); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const u = a * f.w / 2, v = b * f.d / 2; return [f.x + u * c - v * s, f.z + u * s + v * c]; }); };
 // Do two turned rectangles overlap? They don't if any of their sides separates them.
 function crosses(f, g, slack = 0.004) {
@@ -366,7 +399,15 @@ function crosses(f, g, slack = 0.004) {
   return true;
 }
 const mayShare = (a, b) => KIT[a.kind].flat || KIT[b.kind].flat || ['chair desk', 'desk chair', 'stool vanity', 'vanity stool'].includes(a.kind + ' ' + b.kind);
-const hits = (p, f, skip) => p.furniture.flatMap((g, k) => k !== skip && !mayShare(f, g) && crosses(f, g) ? [k] : []);
+// One piece can hang above another
+const level = (f, g) => (f.up || 0) < (g.up || 0) + g.h - 0.002 && (g.up || 0) < (f.up || 0) + f.h - 0.002;
+// What a piece runs into: numbers of other pieces, and -1, -2 and so on for the openings that a wall piece would cover
+const hits = (p, f, skip) => [...p.furniture.flatMap((g, k) => k !== skip && !mayShare(f, g) && level(f, g) && crosses(f, g) ? [k] : []), ...(KIT[f.kind].wall ? p.items.flatMap((i, k) => covers(p, f, i) ? [-1 - k] : []) : [])];
+function covers(p, f, i) {
+  if (i.wall * 90 !== f.turn) return false;
+  const q = frame2(p, i.wall), a = (f.x - p.w / 2 - q.o[0]) * q.u[0] + (f.z - p.d / 2 - q.o[1]) * q.u[1], t = i.trim || 0, low = i.sill || 0, e = 0.002;
+  return a - f.w / 2 < i.at + i.w + t - e && a + f.w / 2 > i.at - t + e && f.up < low + i.h + t - e && f.up + f.h > low + e;
+}
 // The floor in front of a door or closet that should stay clear
 function keepClear(p, i) {
   const f = frame2(p, i.wall), deep = i.type === 'door' ? i.w : 0.55, a = i.at + i.w / 2;
@@ -376,8 +417,8 @@ function keepClear(p, i) {
 function drawerRoom(f) { const r = KIT[f.kind].reach * IN, u = (f.flip ? -1 : 1) * (f.w + r) / 2, v = 0.185, a = rad(f.turn); return { x: f.x + u * Math.cos(a) - v * Math.sin(a), z: f.z + u * Math.sin(a) + v * Math.cos(a), w: r, d: f.d - 0.39, turn: f.turn }; }
 function blocked(p, f) {
   if (KIT[f.kind].flat) return '';
-  if (KIT[f.kind].reach) { const q = drawerRoom(f); if (corners(q).some(([x, z]) => x < 0 || z < 0 || x > p.w || z > p.d) || p.furniture.some(g => !KIT[g.kind].flat && (g.x !== f.x || g.z !== f.z) && crosses(g, q, 0.02))) return `The drawers need ${show(KIT[f.kind].reach * IN)} to open.`; }
-  const i = p.items.find(i => i.type !== 'window' && crosses(f, keepClear(p, i), 0.02)); return i ? `The ${KIT[f.kind].name.toLowerCase()} is in the way of the ${i.type}.` : '';
+  if (KIT[f.kind].reach) { const q = drawerRoom(f); if (corners(q).some(([x, z]) => x < 0 || z < 0 || x > p.w || z > p.d) || p.furniture.some(g => !KIT[g.kind].flat && !KIT[g.kind].wall && (g.x !== f.x || g.z !== f.z) && crosses(g, q, 0.02))) return `The drawers need ${show(KIT[f.kind].reach * IN)} to open.`; }
+  const i = p.items.find(i => i.type !== 'window' && (f.up || 0) < i.h && crosses(f, keepClear(p, i), 0.02)); return i ? `The ${KIT[f.kind].name.toLowerCase()} is in the way of the ${i.type}.` : '';
 }
 
 // THE FUNCTION THAT ADDS FURNITURE. Finds a sensible free spot for the kind asked for.
@@ -385,9 +426,10 @@ function blocked(p, f) {
 function addFurniture(kind, options = {}) {
   const k = KIT[kind]; if (!k) return -1;
   if (plan.furniture.length >= MOST) { note(`A room can hold ${MOST} pieces.`, true); return -1; }
-  const f = { kind, x: 0, z: 0, turn: 0, w: k.size[0] * IN, d: k.size[1] * IN, h: k.size[2] * IN, colors: k.parts.map(c => c[2]), ...copy(options) };
+  const f = { kind, x: 0, z: 0, turn: 0, w: k.size[0] * IN, d: k.size[1] * IN, h: k.size[2] * IN, colors: k.parts.map(c => c[2]), ...(k.wall ? { mount: 'rails', up: k.up * IN, levels: k.levels.map(v => v * IN) } : {}), ...copy(options) };
+  if (k.wall) f.up = Math.max(0, Math.min(f.up, plan.h - 0.02 - f.h));
   const spot = options.x === undefined ? findSpot(plan, f) : keepIn(plan, f);
-  if (!spot || !fitsRoom(plan, spot) || hits(plan, spot).length) { note(`There is no free space for a ${k.name.toLowerCase()} of ${show(f.w)} by ${show(f.d)}.`, true); return -1; }
+  if (!spot || !fitsRoom(plan, spot) || hits(plan, spot).length) { note(k.wall ? `No wall has a free stretch of ${show(f.w)} by ${show(f.h)} for ${k.name.toLowerCase()}.` : `There is no free space for a ${k.name.toLowerCase()} of ${show(f.w)} by ${show(f.d)}.`, true); return -1; }
   chosen = plan.furniture.length;
   change(p => {
     p.furniture.push(spot); if (!k.brings || p.furniture.length >= MOST) return;
@@ -405,6 +447,7 @@ function findSpot(p, f) {
   if (f.kind === 'nightstand' || f.kind === 'shelfstand') for (const g of p.furniture) if (isBed(g)) for (const s of [1, -1]) list.push(beside(g, s * (g.w + f.w + 0.05) / 2, (f.d - g.d) / 2, 0));
   if (f.kind === 'rug') { for (const g of p.furniture) if (isBed(g)) list.push(beside(g, 0, g.d * 0.28, 90)); for (const turn of [0, 90]) list.push({ ...f, x: p.w / 2, z: p.d / 2, turn }); }
   if (f.kind === 'beanbag') for (const [x, z] of [[1, 1], [0, 1], [1, 0], [0, 0]]) list.push({ ...f, x: x * p.w, z: z * p.d, turn: (Math.atan2(x - 0.5, 0.5 - z) * 180 / Math.PI + 360) % 360 });
+  if (KIT[f.kind].wall) for (const g of p.furniture) if (['desk', 'dresser', 'bed', 'storagebed'].includes(g.kind) && g.turn % 90 === 0) list.push(beside(g, 0, 0, 0)); // above a desk, dresser or headboard
   // Then along the walls, with the back to the wall: big pieces from the middle, small ones from the corners
   const big = f.w > 0.78 || isBed(f), open = [0, 1, 2, 3].sort((a, b) => p.items.filter(i => i.wall === a && i.type !== 'window').length - p.items.filter(i => i.wall === b && i.type !== 'window').length);
   for (const wall of open) {
@@ -413,19 +456,30 @@ function findSpot(p, f) {
     for (const a of steps) list.push({ ...f, x: q.o[0] + p.w / 2 + q.u[0] * a + q.n[0] * f.d / 2, z: q.o[1] + p.d / 2 + q.u[1] * a + q.n[1] * f.d / 2, turn: wall * 90 });
   }
   const free = (KIT[f.kind].flip ? list.flatMap(g => [g, { ...g, flip: !g.flip }]) : list).map(g => keepIn(p, g)).filter(g => fitsRoom(p, g) && !hits(p, g).length);
-  const hidesWindow = g => g.h > 0.9 && p.items.some(i => i.type === 'window' && g.h > i.sill + 0.1 && crosses(g, { ...keepClear(p, i), d: 0.4 }));
+  const hidesWindow = g => !g.up && g.h > 0.9 && p.items.some(i => i.type === 'window' && g.h > i.sill + 0.1 && crosses(g, { ...keepClear(p, i), d: 0.4 }));
   const best = free.find(g => !blocked(p, g) && !hidesWindow(g)) || free.find(g => !blocked(p, g));
-  if (best && big && !KIT[f.kind].flat) { // no narrow useless gap between a big piece and the corner
+  if (best && big && !KIT[f.kind].flat && !KIT[f.kind].wall) { // no narrow useless gap between a big piece and the corner
     const [a, b] = reach(best), near = 0.45, end = (v, r, L) => v - r < near ? 0 : L - v - r < near ? L : v;
     const g = keepIn(p, { ...best, x: end(best.x, a, p.w), z: end(best.z, b, p.d) }); if (!hits(p, g).length && !blocked(p, g) && !hidesWindow(g)) return g;
   }
-  if (best) return best;
+  if (best || KIT[f.kind].wall) return best || free[0] || null;
   // Last, anywhere on the floor
   for (let z = 0.2; z < p.d; z += 0.1) for (let x = 0.2; x < p.w; x += 0.1) { const g = keepIn(p, { ...f, x, z }); if (fitsRoom(p, g) && !hits(p, g).length && !blocked(p, g)) return g; }
   return free[0] || null;
 }
 // Moves a piece towards a spot. It lines up with walls and slides along other pieces. Returns a new plan, or null.
-function moveFurniture(p, k, x, z) {
+// A wall piece goes to the nearest wall. In the 3D view, "to" gives its wall and height as well.
+function moveFurniture(p, k, x, z, to) {
+  if (KIT[p.furniture[k].kind].wall) {
+    const f = p.furniture[k], far = [z, p.w - x, p.d - z, x], turn = to ? to.turn : far[f.turn / 90] < Math.min(...far) + 0.15 ? f.turn : far.indexOf(Math.min(...far)) * 90;
+    const now = hits(p, f, k), side = turn % 180 ? 'z' : 'x', set = (g, v) => { g[side] = snap(v - g.w / 2) + g.w / 2; return keepIn(p, g); };
+    const up = to ? clamp(snap(to.up), 0, p.h - 0.02 - f.h) : f.up, along = side === 'x' ? x : z;
+    for (const g of [set({ ...f, turn, up }, along), set({ ...f, turn }, along), { ...f, up }]) {
+      if (Math.hypot(g.x - f.x, g.z - f.z, g.up - f.up) < 1e-5 && g.turn === f.turn) continue;
+      if (fitsRoom(p, g) && hits(p, g, k).every(n => now.includes(n))) { const q = copy(p); q.furniture[k] = g; return q; }
+    }
+    return null;
+  }
   const f = p.furniture[k], now = hits(p, f, k), [a, b] = reach(f), near = 0.09;
   const pull = (v, r, L) => v - r < near ? r + WALLGAP : L - v - r < near ? L - r - WALLGAP : snap(v - r) + r;
   if (!KIT[f.kind].flat) { x = pull(x, a, p.w); z = pull(z, b, p.d); }
@@ -442,11 +496,18 @@ function editFurniture(edit) {
   const now = hits(plan, plan.furniture[k], k); edit(f); next.furniture = goodFurniture(next.furniture, next); const g = next.furniture[k];
   if (!fitsRoom(next, g)) { note('That is too big for the room.', true); drawPanel(); return false; }
   const n = hits(next, g, k).find(n => !now.includes(n));
-  if (n !== undefined) { note(`The ${KIT[next.furniture[n].kind].name.toLowerCase()} is in the way.`, true); drawPanel(); return false; }
+  if (n !== undefined) { note(`The ${n < 0 ? next.items[-1 - n].type : KIT[next.furniture[n].kind].name.toLowerCase()} is in the way.`, true); drawPanel(); return false; }
   const before = plan; plan = next; note(blocked(plan, g), true); commit(before); drawPanel(); return true;
 }
 function turnFurniture(by) {
   const f = plan.furniture[chosen]; if (!f) return;
+  if (KIT[f.kind].wall) { // the next wall with a free stretch
+    for (let t = 1; t < 4; t++) {
+      const turn = (f.turn + t * 90) % 360, side = turn % 180 ? 'z' : 'x', L = side === 'x' ? plan.w : plan.d;
+      for (let r = 0; r <= L / 2; r += 0.05) for (const e of [1, -1]) { const g = keepIn(plan, { ...f, turn, [side]: L / 2 + e * r }); if (fitsRoom(plan, g) && !hits(plan, g, chosen).length && !blocked(plan, g)) return editFurniture(q => Object.assign(q, { turn, x: g.x, z: g.z })); }
+    }
+    note('No other wall has a free stretch at this height.', true); return;
+  }
   // Keep the piece against its wall if it can turn there, and otherwise look a little further into the room
   const turn = (f.turn + by + 360) % 360, now = hits(plan, f, chosen);
   for (let r = 0; r <= 1.5; r += 0.05) for (let a = 0; a < (r ? 16 : 1); a++) {
@@ -530,7 +591,7 @@ let deleted = null; // the last deleted design, until the list is closed
 function miniPlan(p) { // small picture for the list
   const g = 0.25, color = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#999';
   const items = p.items.map(i => { const f = frame2(p, i.wall), a = f.o[0] + f.u[0] * i.at, b = f.o[1] + f.u[1] * i.at; return `<path d="M${a} ${b}l${f.u[0] * i.w} ${f.u[1] * i.w}" stroke="${i.type === 'door' ? 'var(--panel)' : 'var(--glass)'}" stroke-width=".13"/>`; }).join('');
-  return `<svg viewBox="${-p.w / 2 - g} ${-p.d / 2 - g} ${p.w + 2 * g} ${p.d + 2 * g}" aria-hidden="true"><rect x="${-p.w / 2}" y="${-p.d / 2}" width="${p.w}" height="${p.d}" fill="var(--floor)" stroke="var(--ink)" stroke-width=".13"/>${items}${[...p.furniture].sort((a, b) => !!KIT[b.kind].flat - !!KIT[a.kind].flat).map(f => `<rect x="${-f.w / 2}" y="${-f.d / 2}" width="${f.w}" height="${f.d}" fill="${color(f.colors[isBed(f) ? 1 : 0])}" stroke="var(--ink)" stroke-width=".04" transform="translate(${f.x - p.w / 2} ${f.z - p.d / 2}) rotate(${f.turn})"/>`).join('')}</svg>`;
+  return `<svg viewBox="${-p.w / 2 - g} ${-p.d / 2 - g} ${p.w + 2 * g} ${p.d + 2 * g}" aria-hidden="true"><rect x="${-p.w / 2}" y="${-p.d / 2}" width="${p.w}" height="${p.d}" fill="var(--floor)" stroke="var(--ink)" stroke-width=".13"/>${items}${[...p.furniture].sort((a, b) => layer(a) - layer(b)).map(f => `<rect x="${-f.w / 2}" y="${-f.d / 2}" width="${f.w}" height="${f.d}" fill="${color(f.colors[isBed(f) ? 1 : 0])}" stroke="var(--ink)" stroke-width=".04" transform="translate(${f.x - p.w / 2} ${f.z - p.d / 2}) rotate(${f.turn})"/>`).join('')}</svg>`;
 }
 function when(at) {
   const d = new Date(at), t = new Date(), days = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 864e5);
@@ -717,8 +778,9 @@ function drawFields() {
   $('units').textContent = metric ? 'Use feet and inches' : 'Use meters';
 }
 /* ---------- Furniture tab ---------- */
+const layer = f => KIT[f.kind].flat ? 0 : KIT[f.kind].wall ? 2 : 1;
 function drawPieces(px) { // on the floor plan
-  const use = tab === 'furniture', order = plan.furniture.map((f, k) => k).sort((a, b) => !!KIT[plan.furniture[b].kind].flat - !!KIT[plan.furniture[a].kind].flat);
+  const use = tab === 'furniture', order = plan.furniture.map((f, k) => k).sort((a, b) => layer(plan.furniture[a]) - layer(plan.furniture[b]));
   return `<g ${use ? '' : 'pointer-events="none" opacity=".55"'}>` + order.map(k => {
     const f = plan.furniture[k], { name, flat } = KIT[f.kind], on = use && k === chosen, c = on ? 'var(--accent)' : 'var(--ink)', w = f.w / 2, d = f.d / 2, round = f.kind === 'beanbag' || f.kind === 'lamp';
     const line = `stroke="${c}" stroke-width="${(on ? 2.6 : 1.3) * px}"`, fill = f.colors[isBed(f) || f.kind === 'lamp' ? 1 : 0];
@@ -730,7 +792,7 @@ function drawPieces(px) { // on the floor plan
     const text = Math.min(f.w, f.d) > 40 * px ? `<text transform="rotate(${-f.turn})" y="${4 * px + (0)}" text-anchor="middle" font-size="${12 * px}" fill="#fff" stroke="#1c2627" stroke-width="${3 * px}" paint-order="stroke" pointer-events="none">${name}</text>` : '';
     return `<g class="item piece" data-p="${k}" ${use ? 'tabindex="0"' : ''} role="button" aria-label="${name}, ${show(f.x)} from the left wall and ${show(f.z)} from the top wall" transform="translate(${f.x - plan.w / 2} ${f.z - plan.d / 2}) rotate(${f.turn})">
       <rect class="halo" x="${-w - 3 * px}" y="${-d - 3 * px}" width="${f.w + 6 * px}" height="${f.d + 6 * px}" fill="transparent" stroke="var(--accent)" stroke-opacity="0" stroke-width="${2 * px}"/>
-      ${round ? `<ellipse rx="${w}" ry="${d}" fill="${fill}" ${line}/>` : `<rect x="${-w}" y="${-d}" width="${f.w}" height="${f.d}" rx="${2 * px}" fill="${fill}" ${line}/>`}${more}${text}</g>`;
+      ${round ? `<ellipse rx="${w}" ry="${d}" fill="${fill}" ${line}/>` : `<rect x="${-w}" y="${-d}" width="${f.w}" height="${f.d}" rx="${2 * px}" fill="${fill}" ${KIT[f.kind].wall ? 'fill-opacity=".75"' : ''} ${line}/>`}${more}${text}</g>`;
   }).join('') + '</g>';
 }
 let pieceShown = '';
@@ -739,18 +801,22 @@ function drawFurniture() {
   if (tab !== 'furniture') return;
   if (!$('kit').children.length) $('kit').innerHTML = Object.entries(KIT).map(([k, t]) => `<button data-kind="${k}">${t.name}</button>`).join('');
   const f = plan.furniture[chosen]; $('piece').hidden = !f; if (!f) { pieceShown = ''; return; }
-  const k = KIT[f.kind], kind = f.kind + metric;
+  const k = KIT[f.kind], kind = [f.kind, metric, k.wall && f.turn % 180, f.levels?.length, f.mount].join();
   if (kind !== pieceShown) {
     pieceShown = kind; $('pieceName').textContent = k.name;
     $('sizes').innerHTML = k.sizes ? Object.keys(k.sizes).map(s => `<button data-size="${s}">${s}</button>`).join('') : '';
+    $('turn').textContent = k.wall ? 'Next wall' : 'Turn 90°'; $('shelfPart').hidden = !k.wall;
     $('flip').hidden = !k.flip; $('flip').textContent = k.flip || '';
-    $('pieceFields').innerHTML = [['w', 'Width'], ['d', 'Depth'], ...(k.flat ? [] : [['h', 'Height']]), ['left', 'From left wall'], ['top', 'From top wall'], ['turn', 'Angle']].map(([s, t]) => `<label class="f">${t}<input id="fu-${s}" autocomplete="off"${k.fixed && 'wdh'.includes(s) ? ' disabled' : ''}></label>`).join('');
-    $('pieceColors').innerHTML = k.parts.map(([n], q) => `<h3>${n}</h3><div id="fp${q}"></div>`).join('');
+    $('pieceFields').innerHTML = [['w', 'Width'], ['d', 'Depth'], ...(k.flat ? [] : [['h', 'Height']]), ...(k.wall ? [f.turn % 180 ? ['top', 'From top wall'] : ['left', 'From left wall'], ['up', 'Off the floor']] : [['left', 'From left wall'], ['top', 'From top wall'], ['turn', 'Angle']])].map(([s, t]) => `<label class="f">${t}<input id="fu-${s}" autocomplete="off"${k.fixed && 'wdh'.includes(s) ? ' disabled' : ''}></label>`).join('');
+    if (k.wall) $('mounts').innerHTML = pressed(Object.entries(MOUNTS).map(([m, t]) => [m, t.name]), f.mount, 'mount');
+    if (k.wall) $('shelfFields').innerHTML = f.levels.map((_, n) => `<label class="f">Shelf ${n + 1}<input id="fu-s${n}" autocomplete="off"></label>`).join('');
+    $('pieceColors').innerHTML = partsOf(f).map(([n], q) => `<h3>${n}</h3><div id="fp${q}"></div>`).join('');
   }
   const g = gaps(f); for (const s of ['w', 'd', 'h']) if ($('fu-' + s)) $('fu-' + s).value = show(f[s]);
-  $('fu-left').value = show(g.left); $('fu-top').value = show(g.top); $('fu-turn').value = Math.round(f.turn * 10) / 10 + '°';
+  if (k.wall) { f.levels.forEach((v, n) => { $('fu-s' + n).value = show(f.up + v); }); $('shelfCount').textContent = f.levels.length; $('lessShelf').disabled = f.levels.length < 2; $('moreShelf').disabled = f.levels.length >= maxShelves(f.h, lowest(f)); $('fu-up').value = show(f.up); }
+  if ($('fu-left')) $('fu-left').value = show(g.left); if ($('fu-top')) $('fu-top').value = show(g.top); if ($('fu-turn')) $('fu-turn').value = Math.round(f.turn * 10) / 10 + '°';
   for (const b of $('sizes').children) { const s = k.sizes[b.dataset.size]; b.setAttribute('aria-pressed', Math.abs(s[0] * IN - f.w) < 0.003 && Math.abs(s[1] * IN - f.d) < 0.003); }
-  k.parts.forEach(([, list], q) => colorPart('fp' + q, list, f.colors[q]));
+  partsOf(f).forEach(([, list], q) => colorPart('fp' + q, list, f.colors[q]));
 }
 $('furniture').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
@@ -761,10 +827,19 @@ $('furniture').addEventListener('click', e => {
   else if (b.id === 'flip') editFurniture(f => { f.flip = !f.flip; });
   else if (b.id === 'copy') { const { kind, x, z, ...rest } = plan.furniture[chosen]; addFurniture(kind, rest); }
   else if (b.id === 'takeout') removeFurniture();
+  else if (b.id === 'lessShelf' || b.id === 'moreShelf') editFurniture(f => { f.levels = spread(f.levels.length + (b.id === 'moreShelf' ? 1 : -1), f.h, lowest(f)); });
+  else if (d.mount) editFurniture(f => { if (f.colors[1] === MOUNTS[f.mount].part[2] || d.mount === 'metal' || f.mount === 'metal') f.colors[1] = d.mount === 'covered' ? f.colors[0] : MOUNTS[d.mount].part[2]; f.mount = d.mount; }); // covers start in the color of the shelves
 });
 $('furniture').addEventListener('change', e => {
   const [group, s] = e.target.id.split('-'), f = plan.furniture[chosen]; if (group !== 'fu' || !f) return;
   if (s === 'turn') { const v = parseFloat(e.target.value); if (!Number.isFinite(v)) { note('Type an angle such as 45.', true); drawPanel(); } else if (Math.abs(v - f.turn) > 0.06) editFurniture(f => { f.turn = v; }); return; }
+  if (s === 'up' || /^s\d+$/.test(s)) { // height of the rack, or of one shelf
+    const q = s === 'up' ? -1 : +s.slice(1), get = f => q < 0 ? f.up : f.up + f.levels[q]; if (e.target.value === show(get(f))) return;
+    const v = read(e.target.value, 12 * FT); if (v === null) { note('Type a height such as 48" or 4\'.', true); drawPanel(); return; }
+    // A shelf stays between the shelves above and below it
+    const done = editFurniture(f => { if (q < 0) f.up = v; else f.levels[q] = clamp(v - f.up, q ? f.levels[q - 1] + APART : lowest(f), q < f.levels.length - 1 ? f.levels[q + 1] - APART : f.h - 0.5 * IN); });
+    if (done && Math.abs(get(plan.furniture[chosen]) - v) > 0.002) note(`The closest that works is ${show(get(plan.furniture[chosen]))}.`, true); return;
+  }
   const n = 'wdh'.indexOf(s), size = n >= 0, old = size ? f[s] : gaps(f)[s]; if (e.target.value === show(old)) return;
   const v = read(e.target.value, size ? KIT[f.kind].max[n] * IN : 25 * FT);
   if (v === null) { note('Type a size such as 48" or 4\'.', true); drawPanel(); return; }
@@ -1210,7 +1285,7 @@ const FINE = 64, shadeTex = Array.from({ length: 6 }, () => { const t = new THRE
 const faceMats = Array.from({ length: 6 }, (_, k) => {
   const map = new THREE.DataTexture(new Uint16Array(GRID * GRID * 4), GRID, GRID, THREE.RGBAFormat, THREE.HalfFloatType);
   map.minFilter = map.magFilter = THREE.LinearFilter; map.channel = 1; map.needsUpdate = true;
-  const m = mat({ lightMap: map }, 'shell');
+  const m = mat({ lightMap: map }, 'face' + k);
   if (k === 4) {
     const now = floorOf(plan.look.floor), at = mix(uv(0), uv(0).yx, floorTurn).div(floorSize);
     const color = texture(now.color, at), data = texture(now.data, at), height = texture(now.data, at);
@@ -1385,7 +1460,7 @@ const hanger = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.012, 0.028]
 hanger.userData.keep = true;
 
 /* ---------- Building the room from the plan ---------- */
-let lampCount = -1, lampSets = null, roomKey = '';
+let lampKey = '', lampSets = null, roomKey = '';
 function build() {
   const { w, d, h, items } = plan, key = JSON.stringify([w, d, h, items]);
   applyLook(); furnish(); drawRing();
@@ -1420,7 +1495,7 @@ function build() {
       if (i.type === 'window') {
         buildWindow(g, i);
         if (!skyLights[lamp]) { skyLights[lamp] = new THREE.RectAreaLight(new THREE.Color(SKY[0] / 6, SKY[1] / 6, SKY[2] / 6), 6, 1, 1); scene.add(skyLights[lamp]); }
-        const s = skyLights[lamp++], a = i.at + i.w / 2, px = f.o[0] + f.u[0] * a - f.n[0] * 0.004, pz = f.o[1] + f.u[1] * a - f.n[1] * 0.004;
+        const s = skyLights[lamp++]; s.userData.wall = i.wall; const a = i.at + i.w / 2, px = f.o[0] + f.u[0] * a - f.n[0] * 0.004, pz = f.o[1] + f.u[1] * a - f.n[1] * 0.004;
         s.width = i.w; s.height = i.h; s.position.set(px, i.sill + i.h / 2, pz); s.lookAt(px + f.n[0], s.position.y, pz + f.n[1]);
       } else if (i.type === 'door') buildDoor(g, i, trimOf(i, k), clear);
       else buildCloset(g, i, closets++);
@@ -1456,11 +1531,14 @@ function build() {
   sun.position.copy(sunDir).multiplyScalar(12).add(V(0, h / 2, 0)); sun.target.position.set(0, h / 2, 0);
   Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 12 - R - 0.5, far: 12 + R + 0.5 }); sun.shadow.camera.updateProjectionMatrix();
 
-  if (lamp !== lampCount) {
-    lampCount = lamp;
+  const lampsNow = skyLights.slice(0, lamp).map(s => s.userData.wall).join();
+  if (lampsNow !== lampKey) {
+    lampKey = lampsNow;
     skyLights.forEach((s, k) => { s.visible = k < lamp; });
     const now = skyLights.slice(0, lamp);
-    const sets = lampSets = { shell: lights([sun, ...now]), thing: lights([sun, ...now, probe]), nook: lights([sun, probe]) }; // walls carry their bounced light in a map
+    const sets = lampSets = { thing: lights([sun, ...now, probe]), nook: lights([sun, probe]) };
+    // Walls carry their bounced light in a map. A window gives no light to its own wall, and leaving it out avoids a bright line at its edges.
+    for (let k = 0; k < 6; k++) sets['face' + k] = lights([sun, ...now.filter(s => s.userData.wall !== k)]);
     for (const [m, kind] of lit) { m.lightsNode = sets[kind]; m.needsUpdate = true; }
   }
   room.updateMatrixWorld(true);
@@ -1486,6 +1564,7 @@ function partMat(type, color) {
   const key = type + color; let m = partMats.get(key); if (m) return m;
   m = mat({ color, side: type === 'shade' ? THREE.DoubleSide : THREE.FrontSide });
   if (type === 'oak') { m.colorNode = TSL.materialColor.mul(mix(float(0.85), texture(grainTex, uv(0).mul(vec2(3.2, 1.3))).r.pow(2.2).mul(1.2), detail)); m.roughness = 0.36; }
+  else if (type === 'metal') { m.metalness = 0.4; m.roughness = 0.36; } // full metal would look black, as only mirrors reflect the room
   else if (type === 'glass') { m.transparent = true; m.opacity = 0.14; m.roughness = 0.03; m.depthWrite = false; }
   else if (type === 'wood') {
     // Wood tones show their grain. White, gray and strong colors are paint and show only a trace of it.
@@ -1798,6 +1877,36 @@ Object.assign(BUILD, {
     for (let i = 0; i < 3; i++) P.box(F, -x + t, foot + i * step, -z + 0.008, x - t, foot + i * step + t, z - 0.003, 0.002);
     return [[-x, 0, -z, -x + t, h, z], [x - t, 0, -z, x, h, z], [-x, 0, -z, x, h, -z + 0.01], [-x, h - t, -z, x, h, z], ...[0, 1, 2].map(i => [-x, foot + i * step, -z, x, foot + i * step + t, z])];
   },
+  // Shelves on slotted wall rails, on bare metal L-brackets, or on L-brackets hidden in a cover
+  wallrack(P, { w, d, h, levels, mount, colors: [c, metalColor] }) {
+    const C = carver(P), F = partMat('wood', c), R = partMat(mount === 'metal' ? 'metal' : mount === 'covered' ? 'wood' : 'plastic', metalColor), K = partMat('plastic', '#15130f'), x = w / 2, z = d / 2, t = 0.019, n = Math.max(2, Math.ceil(w / 0.75) + (w > 0.75 ? 1 : 0)), edge = Math.min(0.12, w * 0.14);
+    for (let i = 0; i < n; i++) {
+      const q = -x + edge + (w - 2 * edge) * i / (n - 1);
+      if (mount !== 'rails') {
+        levels.forEach((y, k) => { // the leg on the wall is shorter where the shelf below is close
+          const arm = d * 0.8, leg = Math.min(d * 0.62, 0.2, y - (k ? levels[k - 1] + t + 0.012 : 0.004)), a = -z, v = b => -b; // v turns depth into the side view's direction
+          if (mount === 'metal') {
+            const m = 0.0032, b = 0.012, bend = Math.min(0.012, leg / 3), side = [[v(a), y - leg], [v(a), y], [v(a + arm), y], [v(a + arm), y - m], [v(a + m + bend), y - m], [v(a + m + bend * 0.3), y - m - bend * 0.3], [v(a + m), y - m - bend], [v(a + m), y - leg]];
+            C.plate(R, side, q - b, b * 2, { side: true, round: 0.0006 });
+            P.rod(R, [q, y - leg * 0.72, a + m], [q, y - m, a + leg * 0.72], 0.0032); // brace across the corner
+            const screw = (x, y, z, turn) => { const g = new THREE.CylinderGeometry(0.0042, 0.0048, 0.002, 16), s = new THREE.BoxGeometry(0.006, 0.0006, 0.0011); s.translate(0, 0.001, 0); if (turn) { g.rotateX(Math.PI / 2); s.rotateX(Math.PI / 2); } else { g.rotateX(Math.PI); s.rotateX(Math.PI); } g.translate(x, y, z); s.translate(x, y, z); P.put(metal, g); P.put(K, s); };
+            for (const e of [-1, 1]) screw(q + e * 0.0066, y - leg * 0.86, a + m + 0.0008, true); screw(q, y - Math.min(leg * 0.3, 0.03), a + m + 0.0008, true); for (const e of [0.45, 0.88]) screw(q, y - m - 0.0008, a + arm * e, false);
+          } else {
+            const b = 0.017, m = 0.024, rr = Math.max(0.004, Math.min(arm, leg) - m - 0.006), side = [[v(a), y - leg], [v(a), y], [v(a + arm), y], [v(a + arm), y - m * 0.7], [v(a + arm - 0.006), y - m]];
+            for (let i = 0; i <= 28; i++) { const u = i / 28 * Math.PI / 2; side.push([v(a + m + rr - rr * Math.sin(u)), y - m - rr + rr * Math.cos(u)]); } // round inner corner
+            side.push([v(a + m), y - leg + 0.006], [v(a + m * 0.75), y - leg]); C.plate(R, side, q - b, b * 2, { side: true, round: 0.003 });
+          }
+        });
+        continue;
+      }
+      P.box(R, q - 0.0125, 0, -z, q + 0.0125, h, -z + 0.012, 0.0015);
+      for (let y = 0.5 * IN; y < h - 0.01; y += IN) for (const e of [-1, 1]) P.put(K, new THREE.BoxGeometry(0.003, 0.012, 0.0006), q + e * 0.0055, y + 0.006, -z + 0.0122);
+      for (const y of levels) C.plate(R, [[z - 0.012, y - 0.056], [z - 0.022, y - 0.056], [z - 0.05, y - 0.03], [-z + 0.02, y - 0.014], [-z + 0.012, y - 0.008], [-z + 0.012, y], [z - 0.012, y]], q - 0.0025, 0.005, { side: true, round: 0.0008 });
+    }
+    const from = mount === 'rails' ? -z + 0.013 : -z; // on L-brackets the boards touch the wall
+    for (const y of levels) P.box(F, -x, y, from, x, y + t, z, 0.002);
+    return levels.map(y => [-x, y, from, x, y + t, z]);
+  },
   stool(P, { w, d, h, colors: [c, cloth] }) {
     const C = carver(P), F = partMat('wood', c), x = w / 2 - 0.014, z = d / 2 - 0.014, top = h - 0.045;
     P.box(F, -w / 2 + 0.002, top - 0.014, -d / 2 + 0.002, w / 2 - 0.002, top, d / 2 - 0.002, 0.004); P.soft(partMat('cloth', cloth), 0, top + 0.018, 0, w - 0.004, 0.05, d - 0.004, { round: 0.022, puff: 0.008 });
@@ -1837,7 +1946,7 @@ const stuff = new THREE.Group(); scene.add(stuff);
 let made = 0, standing = []; // what is in the room now: { key, group, solid }. A solid is a box, or an egg shape when it ends in 1.
 function furnish() {
   const old = standing; standing = plan.furniture.map(f => {
-    const key = JSON.stringify([f.kind, f.w, f.d, f.h, f.colors]), n = old.findIndex(o => o && o.key === key); let s;
+    const key = JSON.stringify([f.kind, f.w, f.d, f.h, f.colors, f.levels, f.mount]), n = old.findIndex(o => o && o.key === key); let s;
     if (n >= 0) { s = old[n]; old[n] = null; }
     else {
       const P = tools(); let q = 11 + Math.round(f.w * 1000); const luck = () => { q = (q * 16807) % 2147483647; return q / 2147483647; }; luck();
@@ -1850,7 +1959,7 @@ function furnish() {
       });
       s = { key, group, solid, panes }; stuff.add(group);
     }
-    s.group.position.set(f.x - plan.w / 2, 0, f.z - plan.d / 2); s.group.rotation.y = -rad(f.turn); s.group.scale.x = f.flip ? -1 : 1;
+    s.group.position.set(f.x - plan.w / 2, f.up || 0, f.z - plan.d / 2); s.group.rotation.y = -rad(f.turn); s.group.scale.x = f.flip ? -1 : 1;
     return s;
   });
   for (const o of old) if (o) { stuff.remove(o.group); for (const q of o.panes) { if (q.glass) { q.glass.reflector.dispose?.(); made--; } q.pane.material.dispose(); } o.group.traverse(m => m.geometry?.dispose()); }
@@ -1862,7 +1971,7 @@ const ringMat = new THREE.MeshBasicNodeMaterial({ color: '#4fd1c5' }), ring = ne
 for (let i = 0; i < 4; i++) ring.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.004, 1), ringMat));
 function drawRing() {
   const f = tab === 'furniture' && plan.furniture[chosen]; ring.visible = !!f; if (!f) return;
-  const w = f.w / 2 + 0.03, d = f.d / 2 + 0.03, t = 0.012; ring.position.set(f.x - plan.w / 2, 0.004, f.z - plan.d / 2); ring.rotation.y = -rad(f.turn);
+  const w = f.w / 2 + 0.03, d = f.d / 2 + 0.03, t = 0.012; ring.position.set(f.x - plan.w / 2, (f.up || 0) + 0.004, f.z - plan.d / 2); ring.rotation.y = -rad(f.turn);
   [[0, -d, 2 * w + t, t], [0, d, 2 * w + t, t], [-w, 0, t, 2 * d], [w, 0, t, 2 * d]].forEach(([x, z, a, b], i) => { ring.children[i].position.set(x, 0, z); ring.children[i].scale.set(a, 1, b); });
 }
 
@@ -1885,7 +1994,7 @@ async function relight(fine) {
     const { fine } = queued; queued = null;
     const { w, d, h } = plan, colors = applyLook();
     const r = await runBounce({ w, d, h, holes: [0, 1, 2, 3].map(k => holesOf(plan, k)), sunDir: sunDir.toArray(), SUN, SKY, GRID,
-      solids: plan.furniture.flatMap((f, k) => (standing[k]?.solid || []).map(b => f.flip ? [-b[3], b[1], b[2], -b[0], ...b.slice(4)] : b).map(b => ({ x: f.x - w / 2, z: f.z - d / 2, c: Math.cos(rad(f.turn)), s: Math.sin(rad(f.turn)), b }))), FINE, SHADE: fine ? 360 : 40,
+      solids: plan.furniture.flatMap((f, k) => (standing[k]?.solid || []).map(b => f.flip ? [-b[3], b[1], b[2], -b[0], ...b.slice(4)] : b).map(b => f.up ? [b[0], b[1] + f.up, b[2], b[3], b[4] + f.up, b[5]] : b).map(b => ({ x: f.x - w / 2, z: f.z - d / 2, c: Math.cos(rad(f.turn)), s: Math.sin(rad(f.turn)), b }))), FINE, SHADE: fine ? 360 : 40,
       colors, RAYS: fine ? 360 : 60, ROUNDS: fine ? 5 : 4 });
     r.maps.forEach((m, k) => { const t = faceMats[k].lightMap; for (let i = 0; i < m.length; i++) t.image.data[i] = THREE.DataUtils.toHalfFloat(m[i]); t.needsUpdate = true; });
     shadeTex.forEach((t, k) => { if (r.shades) t.image.data.set(r.shades[k]); else t.image.data.fill(255); t.needsUpdate = true; });
@@ -2028,13 +2137,19 @@ function onLevel(e, y) { // where the pointer meets a level plane at height y, i
   doorAt(e); const { origin: o, direction: v } = ray.ray, t = (y - o.y) / v.y; if (!(t > 0) || t > 30) return null;
   return [o.x + v.x * t + plan.w / 2, o.z + v.z * t + plan.d / 2];
 }
+function onWall(e) { // the wall, place and height that the pointer meets, in room coordinates
+  doorAt(e); const { origin: o, direction: v } = ray.ray, x = o.x + plan.w / 2, z = o.z + plan.d / 2;
+  const t = [-z / v.z, (plan.w - x) / v.x, (plan.d - z) / v.z, -x / v.x].map(t => t > 1e-6 ? t : Infinity), wall = t.indexOf(Math.min(...t)), q = t[wall];
+  return { turn: wall * 90, x: x + v.x * q, z: z + v.z * q, up: o.y + v.y * q };
+}
 let carry = null; // the piece being dragged in the 3D view
 const fingers = new Map(); let moved = 0, spread = 0;
 canvas.addEventListener('pointerdown', e => { $('hint').hidden = true; fingers.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); if (fingers.size === 1) moved = 0; spread = 0; trip = null; canvas.classList.add('drag');
   if (tab === 'furniture' && fingers.size === 1 && !e.button) {
     const hit = pieceAt(e); chosen = hit ? hit.k : -1; note(''); drawPanel(); drawRing();
     // Grip the piece no higher than just below eye level, where dragging over the floor stays steady
-    if (hit) { const y = Math.min(hit.at.y, 0.9), p = onLevel(e, y), f = plan.furniture[hit.k]; if (p) carry = { k: hit.k, y, before: plan, off: [f.x - p[0], f.z - p[1]] }; }
+    if (hit && KIT[plan.furniture[hit.k].kind].wall) { const p = onWall(e), f = plan.furniture[hit.k]; carry = { k: hit.k, before: plan, up: f.up - p.up, along: f.turn !== p.turn ? 0 : f.turn % 180 ? f.z - p.z : f.x - p.x, wall: true }; }
+    else if (hit) { const y = Math.min(hit.at.y, 0.9), p = onLevel(e, y), f = plan.furniture[hit.k]; if (p) carry = { k: hit.k, y, before: plan, off: [f.x - p[0], f.z - p[1]] }; }
   } else if (carry) { const b = carry.before; carry = null; commit(b); }
 });
 canvas.addEventListener('pointermove', e => {
@@ -2043,7 +2158,9 @@ canvas.addEventListener('pointermove', e => {
   const dx = e.clientX - was[0], dy = e.clientY - was[1]; moved += Math.abs(dx) + Math.abs(dy);
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
   if (carry) {
-    const p = moved > 5 && onLevel(e, carry.y), next = p && moveFurniture(plan, carry.k, p[0] + carry.off[0], p[1] + carry.off[1]);
+    let next = null;
+    if (moved > 5 && carry.wall) { const p = onWall(e); next = moveFurniture(plan, carry.k, p.x + carry.along, p.z + carry.along, { turn: p.turn, up: p.up + carry.up }); }
+    else if (moved > 5) { const p = onLevel(e, carry.y); next = p && moveFurniture(plan, carry.k, p[0] + carry.off[0], p[1] + carry.off[1]); }
     if (next) { plan = next; note(blocked(plan, plan.furniture[carry.k]), true); drawPanel(); onPlan(false); }
     return;
   }
