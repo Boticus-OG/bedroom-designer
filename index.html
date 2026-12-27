@@ -109,6 +109,7 @@ button.main{background:var(--accent);border-color:var(--accent);color:var(--onac
 #view.track{cursor:move}
 @container(max-width:800px){#hint{top:68px;left:auto;right:12px;max-width:calc(100% - 24px)}}
 @container(max-width:520px){#camera [data-mode]{padding:0 8px}#camera [data-mode] span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+#lost{position:absolute;inset:0;z-index:2;margin:auto;width:max-content;max-width:min(360px,calc(100% - 32px));height:max-content;padding:14px 18px;border-radius:12px;background:var(--float);text-align:center;box-shadow:0 4px 18px #0003}#lost[hidden]{display:none}#lostButton{display:block;margin:10px auto 0}#lostButton[hidden]{display:none}
 #wait{position:fixed;inset:0;z-index:5;display:grid;place-content:center;text-align:center;padding:24px;background:#dfe6e4;color:#1c2627;transition:opacity .5s}
 #wait b{font-size:32px;line-height:1.05;margin-bottom:8px}
 #wait.done{opacity:0;pointer-events:none}
@@ -126,6 +127,7 @@ button.main{background:var(--accent);border-color:var(--accent);color:var(--onac
 <body>
 <main id="stage">
   <canvas id="view" tabindex="0" aria-label="3D view of the bedroom. Drag to look around, use the arrow keys to walk. Press O to orbit, T to track, P to pan, F to fit."></canvas>
+  <div id="lost" role="alert" hidden><span id="lostText"></span><button id="lostButton" type="button" hidden>Restart the 3D view</button></div>
   <p id="hint" role="status">Drag to look. Arrow keys or scroll to walk. Click a mirror to slide it.</p>
   <svg id="pivot" viewBox="0 0 34 34" aria-hidden="true" hidden><circle cx="17" cy="17" r="11"/><path d="M17 1.5v7M17 25.5v7M1.5 17h7M25.5 17h7"/><circle cx="17" cy="17" r="3"/></svg>
   <div id="camera" role="toolbar" aria-label="Camera">
@@ -1549,6 +1551,9 @@ const CEILING = 5, SKYLINE = 6;
 /* ---------- Lamps ---------- */
 const sun = new THREE.DirectionalLight(new THREE.Color(1, SUN[1] / SUN[0], SUN[2] / SUN[0]), SUN[0]);
 sun.castShadow = true; sun.shadow.camera.layers.enableAll(); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012;
+// The shadows are drawn again only after something in the room changes. Moving the camera reuses them.
+sun.shadow.autoUpdate = false;
+const newShadows = () => { sun.shadow.needsUpdate = true; };
 const probe = new THREE.LightProbe();
 scene.add(sun, sun.target, probe);
 const skyLights = []; // one for each window
@@ -1853,7 +1858,7 @@ function buildCloset(g, i, n) {
     block(d, s - 0.004, 0.04, -0.01, w - s + 0.004, top - 0.02, 0.003, nook, 0);
     const y0 = 0.01 + s * 1.5, y1 = top - s;
     if (!mirrorPool[id]) {
-      const glass = reflector({ resolutionScale: LEVELS[level]?.mirror ?? 1, samples: 4, bounces: false }), m = new THREE.MeshBasicNodeMaterial();
+      const glass = reflector({ resolutionScale: mirrorScale(), samples: 4, bounces: false }), m = new THREE.MeshBasicNodeMaterial();
       m.colorNode = mix(glass.rgb.mul(vec3(0.9, 0.925, 0.915)), haze, nested);
       const pane = new THREE.Mesh(new THREE.BufferGeometry(), m); pane.add(glass.target); pane.userData.door = id;
       mirrorPool[id] = { glass, pane };
@@ -1873,7 +1878,7 @@ hanger.userData.keep = true;
 let lampKey = '', lampSets = null, roomKey = '';
 function build() {
   const { w, d, h, items } = plan, key = JSON.stringify([w, d, h, items.map(({ cover, ...i }) => i)]);
-  applyLook(); furnish(); drawRing();
+  applyLook(); furnish(); drawRing(); newShadows();
   if (key === roomKey) { dress(); return; } roomKey = key; // only the furniture, the paint or the coverings changed
   for (const m of mirrorPool) m?.pane.removeFromParent();
   room.traverse(o => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); });
@@ -2367,7 +2372,7 @@ function furnish() {
       for (const [m, list] of P.lists) { const o = new THREE.Mesh(mergeGeometries(list), m); o.castShadow = !m.transparent; o.receiveShadow = true; group.add(o); }
       const panes = P.panes.map(q => { // furniture mirrors show the real room, up to four at a time
         const real = made < 4, m = new THREE.MeshBasicNodeMaterial(), pane = new THREE.Mesh(q.shape, m); let glass = null;
-        if (real) { glass = reflector({ resolutionScale: LEVELS[level]?.mirror ?? 1, samples: 4, bounces: false }); m.colorNode = mix(glass.rgb.mul(vec3(0.9, 0.925, 0.915)), haze, nested); pane.add(glass.target); made++; } else m.colorNode = haze;
+        if (real) { glass = reflector({ resolutionScale: mirrorScale(), samples: 4, bounces: false }); m.colorNode = mix(glass.rgb.mul(vec3(0.9, 0.925, 0.915)), haze, nested); pane.add(glass.target); made++; } else m.colorNode = haze;
         pane.position.set(q.x, q.y, q.z); pane.rotation.x = q.rx; group.add(pane); return { glass, pane };
       });
       s = { key, group, solid, panes }; stuff.add(group);
@@ -2648,7 +2653,7 @@ async function relight(fine) {
     r.probe.forEach((c, k) => probe.sh.coefficients[k].set(...c));
     haze.value.setRGB(...r.probe[0].map(c => c * 0.2821));
     // Like a camera, open up in a dark room and close down in a bright one
-    renderer.toneMappingExposure = clamp(2.2 / r.soft, 0.7, plan.items.some(i => i.cover) ? 2.2 : 1.75); calmGlow.value = Math.min(1, 1.05 / renderer.toneMappingExposure);
+    renderer.toneMappingExposure = clamp(2.2 / (r.soft || 2), 0.7, plan.items.some(i => i.cover) ? 2.2 : 1.75); calmGlow.value = Math.min(1, 1.05 / renderer.toneMappingExposure);
     if (fine && !queued) shine();
     wake();
   }
@@ -2668,12 +2673,14 @@ function shine() {
 }
 
 /* ---------- Realism levels ---------- */
+// most and glass limit the pixels of the picture and of each mirror, so that a large screen can't overload the graphics card.
 const LEVELS = [null,
-  { name: 'Sketch',   ratio: 1,   mirror: 0.4, shadow: 1024, soft: 1,   detail: 0, ao: 0 },
-  { name: 'Standard', ratio: 1,   mirror: 0.6, shadow: 2048, soft: 1.5, detail: 1, ao: 0 },
-  { name: 'High',     ratio: 1.5, mirror: 1,   shadow: 2048, soft: 2.5, detail: 1, ao: 12 },
-  { name: 'Ultra',    ratio: 2,   mirror: 1,   shadow: 4096, soft: 4,   detail: 1, ao: 24 }];
+  { name: 'Sketch',   most: 2e6, glass: 0.6e6, ratio: 1,   mirror: 0.4, shadow: 1024, soft: 1,   detail: 0, ao: 0 },
+  { name: 'Standard', most: 3e6, glass: 1e6, ratio: 1,   mirror: 0.6, shadow: 2048, soft: 1.5, detail: 1, ao: 0 },
+  { name: 'High',     most: 4e6, glass: 2e6, ratio: 1.5, mirror: 1,   shadow: 2048, soft: 2.5, detail: 1, ao: 12 },
+  { name: 'Ultra',    most: 7e6, glass: 3.5e6, ratio: 2,   mirror: 1,   shadow: 4096, soft: 4,   detail: 1, ao: 24 }];
 let level = 0, pipeline = null, aoPass = null;
+const glasses = () => [...mirrorPool, ...standing.flatMap(s => s.panes)].flatMap(m => m?.glass ? [m.glass.reflector] : []);
 function buildPipeline() {
   const pre = pass(scene, camera, { samples: 0 });
   pre.setMRT(mrt({ output: normalView }));
@@ -2691,9 +2698,8 @@ function setLevel(n) {
   level = n; const L = LEVELS[n];
   $('level').value = n; $('levelName').textContent = L.name;
   detail.value = L.detail;
-  for (const m of [...mirrorPool, ...standing.flatMap(s => s.panes)]) if (m?.glass) m.glass.reflector.resolutionScale = L.mirror;
   sun.shadow.radius = L.soft;
-  if (sun.shadow.mapSize.x !== L.shadow) { sun.shadow.mapSize.set(L.shadow, L.shadow); sun.shadow.map?.setSize(L.shadow, L.shadow); }
+  if (sun.shadow.mapSize.x !== L.shadow) { sun.shadow.mapSize.set(L.shadow, L.shadow); sun.shadow.map?.setSize(L.shadow, L.shadow); } newShadows();
   if (L.ao && !pipeline) buildPipeline();
   if (L.ao) aoPass.samples.value = L.ao;
   resize();
@@ -2762,7 +2768,7 @@ function orbit(a, b) {
 function track(right, up) { const q = turnBy(yaw, pitch); pos.add(V(right, 0, 0).applyQuaternion(q)).add(V(0, up, 0).applyQuaternion(q)); reach(pos); }
 function zoom(m) {
   const t = mode === 'orbit' && target();
-  if (t) { const arm = pos.clone().sub(t), far = arm.length(); pos.copy(reach(t.clone().add(arm.multiplyScalar(clamp(far * Math.exp(-m * 0.45), Math.min(far, 0.35), 14) / far)))); }
+  if (t) { const arm = pos.clone().sub(t); if (arm.length() < 0.01) arm.copy(ahead()).multiplyScalar(-0.01); const far = arm.length(); pos.copy(reach(t.clone().add(arm.multiplyScalar(clamp(far * Math.exp(-m * 0.45), Math.min(far, 0.35), 14) / far)))); }
   else if (mode === 'pan' && within(pos)) walk(m, 0);
   else reach(pos.addScaledVector(ahead(), m));
 }
@@ -2801,7 +2807,7 @@ const MOVES = { arrowup: [1, 0], w: [1, 0], arrowdown: [-1, 0], s: [-1, 0], arro
 let dirty = false;
 function wake() { if (!awake) { awake = true; last = performance.now(); requestAnimationFrame(frame); } else dirty = true; }
 let stale = false;
-function frame(now) {
+function step(now) {
   const dt = clamp((now - last) / 1000, 0, 0.1); last = now;
   let busy = false; dirty = false;
   if (stale) { stale = false; build(); if (home) inside(pos); }
@@ -2816,9 +2822,58 @@ function frame(now) {
     pos.lerpVectors(trip.p0, trip.p1, e); yaw = trip.y0 + trip.dy * e; pitch = trip.k0 + (trip.k1 - trip.k0) * e;
     if (trip.t === 1) trip = null; busy = true;
   }
-  for (const d of closetDoors) if (d.t < 1) { d.t = Math.min(1, d.t + dt / 1.2); d.g.position.x = d.from + (d.to - d.from) * ease(d.t); busy = true; }
-  draw();
-  if (busy || dirty) requestAnimationFrame(frame); else awake = false;
+  for (const d of closetDoors) if (d.t < 1) { d.t = Math.min(1, d.t + dt / 1.2); d.g.position.x = d.from + (d.to - d.from) * ease(d.t); newShadows(); busy = true; }
+  steady(); draw();
+  return busy;
+}
+// One failed frame must not stop the view. After a few in a row, it goes back to the Room view, and then it rests until the next input.
+let failed = 0;
+function frame(now) {
+  if (lost) { awake = false; return; }
+  let more = false;
+  try { more = step(now); failed = 0; }
+  catch (e) {
+    // three.js changes these while it draws, and a failure leaves them changed
+    renderer.toneMapping = THREE.NeutralToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setRenderTarget(null); renderer.setMRT(null);
+    console.error(e); failed++; press = 0; trip = null; if (failed === 3) goTo('room', true); more = failed < 6;
+  }
+  if (more || dirty) requestAnimationFrame(frame); else awake = false;
+}
+// Keeps the last good camera position, and returns to it if a new one is not a number
+const good = { pos: V(0, 1.5, 0), yaw: 0, pitch: 0 };
+function steady() {
+  if ([pos.x, pos.y, pos.z, yaw, pitch].every(Number.isFinite)) { good.pos.copy(pos); good.yaw = yaw; good.pitch = pitch; return; }
+  pos.copy(good.pos); ({ yaw, pitch } = good); trip = null; spot = null;
+}
+
+/* ---------- If the graphics card drops the picture ---------- */
+// The browser can take the graphics card away, for example when the card is overloaded or its driver restarts.
+// The picture then turns to one flat color. This waits for the card, sends everything to it again and draws one realism level lower.
+let lost = false, losses = [], giveUp = 0;
+const notice = (text, button) => { $('lostText').textContent = text; $('lostButton').hidden = !button; $('lost').hidden = !text; };
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault(); if (lost) return; lost = true; losses = [...losses.filter(t => performance.now() - t < 120000), performance.now()];
+  letGo?.(); press = 0; trip = null;
+  notice('The graphics card stopped. Restarting the 3D view…');
+  clearTimeout(giveUp); giveUp = setTimeout(stuck, 8000);
+});
+const stuck = () => notice('The 3D view could not restart on its own. Your room is saved.', true);
+canvas.addEventListener('webglcontextrestored', async () => {
+  if (losses.length > 3) { clearTimeout(giveUp); stuck(); return; }
+  try {
+    await restart(); clearTimeout(giveUp); lost = false; failed = 0;
+    const lower = level > 1; setLevel(Math.max(1, level - 1)); shine(); wake();
+    notice(lower ? `The graphics card stopped, so the 3D view restarted. Realism is now ${LEVELS[level].name}.` : 'The graphics card stopped, so the 3D view restarted.');
+    setTimeout(() => { if (!lost) notice(''); }, 9000);
+  } catch (e) { console.error(e); clearTimeout(giveUp); lost = true; stuck(); }
+});
+$('lostButton').addEventListener('click', () => { try { localStorage.setItem('bd-level', Math.max(1, level - 1)); } catch {} location.reload(); });
+// three.js has no restart of its own. This gives the renderer an empty backend. It relies on names inside version 0.187, so check it when that version changes.
+async function restart() {
+  const old = renderer.backend; renderer.domElement.removeEventListener('webglcontextlost', old._onContextLost);
+  renderer.backend = new old.constructor(old.parameters);
+  renderer._initPromise = null; renderer._initialized = false; renderer._isDeviceLost = false;
+  await renderer.init(); newShadows();
 }
 function draw() {
   camera.position.copy(pos); camera.rotation.set(pitch, yaw, 0); camera.updateMatrixWorld();
@@ -2827,16 +2882,21 @@ function draw() {
   const away = behind.includes(true); behind.forEach((b, k) => camera.layers[b ? 'disable' : 'enable'](k + 1)); camera.layers[away ? 'disable' : 'enable'](SKYLINE);
   ray.layers.mask = camera.layers.mask;
   if (away) scene.background.setRGB(0.6, 0.64, 0.63).multiplyScalar(1 / renderer.toneMappingExposure); else scene.background.setRGB(0.25, 0.24, 0.22);
-  for (const m of [...mirrorPool, ...standing.flatMap(s => s.panes)]) m?.glass?.reflector.getVirtualCamera(camera).layers.enableAll();
+  for (const g of glasses()) g.getVirtualCamera(camera).layers.enableAll();
   const t = (mode === 'orbit' || act === 'orbit') && target(), q = t && onScreen(t) && t.clone().project(camera);
   $('pivot').toggleAttribute('hidden', !q); if (q) $('pivot').style.transform = `translate(${(q.x + 1) / 2 * stage.clientWidth}px,${(1 - q.y) / 2 * stage.clientHeight}px)`;
   const first = !eye; eye = { x: pos.x, z: pos.z, yaw }; if (first) drawPlan(); else drawEye();
   if (LEVELS[level].ao) pipeline.render(); else renderer.render(scene, camera);
 }
+function mirrorScale() {
+  const L = LEVELS[level]; if (!L) return 1;
+  return Math.min(L.mirror, Math.sqrt(L.glass / Math.max(1, canvas.width * canvas.height)));
+}
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h || !level) return;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[level].ratio));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[level].ratio, Math.sqrt(LEVELS[level].most / (w * h))));
   renderer.setSize(w, h, false);
+  for (const g of glasses()) g.resolutionScale = mirrorScale();
   camera.aspect = w / h; camera.fov = clamp(58 / Math.sqrt(camera.aspect / 1.6), 56, 74); camera.updateProjectionMatrix(); wake();
 }
 const ray = new THREE.Raycaster();
@@ -2947,7 +3007,7 @@ await relight(false);
 goTo('room', true);
 setLevel(first);
 onPlan = done => { stale = true; wake(); if (done) build(), stale = false; relight(done); };
-onLook = () => { drawRing(); wake(); };
+onLook = () => { drawRing(); newShadows(); wake(); };
 onOpen = () => goTo('room', true);
 onWindow = k => { const m = middle(plan.items[k]); if (!onScreen(V(m.x, m.y, m.z))) goTo('window'); };
 relight(true);
